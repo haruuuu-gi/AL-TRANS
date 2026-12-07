@@ -1,0 +1,38 @@
+<?php
+/*
+ * Configuration de l'application (Flight PHP + SQLite).
+ * Ce fichier est chargé par bootstrap.php et retourne le tableau de réglages.
+ */
+date_default_timezone_set('Indian/Antananarivo');
+error_reporting(E_ALL);
+
+if (function_exists('mb_internal_encoding')) {
+    mb_internal_encoding('UTF-8');
+}
+
+$app = Flight::app();
+$ds = DIRECTORY_SEPARATOR;
+
+// Autochargement des classes de app/ (complété par le classmap de Composer)
+$app->path(__DIR__ . $ds . '..' . $ds . '..');
+
+$app->set('flight.base_url', '/');
+$app->set('flight.case_sensitive', false);
+$app->set('flight.log_errors', true);
+$app->set('flight.handle_errors', true);
+$app->set('flight.views.path', __DIR__ . $ds . '..' . $ds . 'views');
+$app->set('flight.views.extension', '.php');
+
+return [
+    'database' => [
+        'driver' => 'sqlite',
+        'path'   => __DIR__ . $ds . '..' . $ds . '..' . $ds . 'database' . $ds . 'sqlite.db',
+        'schema' => __DIR__ . $ds . '..' . $ds . '..' . $ds . 'database' . $ds . 'schema.sql',
+    ],
+    'auth' => [
+        // Valeurs à justifier avec une source dans la note de recherche
+        'max_attempts'    => 5,
+        'lock_minutes'    => 15,
+        'password_min'    => 8,
+    ],
+];
