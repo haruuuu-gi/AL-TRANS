@@ -17,14 +17,13 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
         <div class="card-header text-center"><h4>Connexion</h4></div>
         <div class="card-body">
 
-          <?php if (!empty($success)): ?>
-            <div class="alert alert-success">
-              Bienvenue <?= e($user_name ?? '') ?> ✅
-            </div>
+          <?php if (!empty($flash)): ?>
+            <div class="alert alert-success"><?= e($flash) ?></div>
           <?php endif; ?>
 
           <form id="loginForm" method="post" action="/login" novalidate>
             <div id="formStatus" class="alert d-none"></div>
+            <input type="hidden" name="csrf" value="<?= e($csrf ?? '') ?>">
 
             <div class="mb-3">
               <label for="email" class="form-label">Email</label>

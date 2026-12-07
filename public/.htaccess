@@ -1,8 +1,9 @@
 RewriteEngine On
-RewriteBase /flight-mvc-validation-skeleton/public/
 
+# Sert directement les fichiers et dossiers qui existent (css, js...)
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
+# Tout le reste passe par index.php
 RewriteRule ^ index.php [L]

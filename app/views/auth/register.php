@@ -23,17 +23,12 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
 
           <form id="registerForm" method="post" action="/register" novalidate>
             <div id="formStatus" class="alert d-none"></div>
+            <input type="hidden" name="csrf" value="<?= e($csrf ?? '') ?>">
 
             <div class="mb-3">
               <label for="nom" class="form-label">Nom</label>
               <input id="nom" name="nom" class="form-control <?= cls_invalid($errors,'nom') ?>" value="<?= e($values['nom'] ?? '') ?>">
               <div class="invalid-feedback" id="nomError"><?= e($errors['nom'] ?? '') ?></div>
-            </div>
-
-            <div class="mb-3">
-              <label for="prenom" class="form-label">Prénom</label>
-              <input id="prenom" name="prenom" class="form-control <?= cls_invalid($errors,'prenom') ?>" value="<?= e($values['prenom'] ?? '') ?>">
-              <div class="invalid-feedback" id="prenomError"><?= e($errors['prenom'] ?? '') ?></div>
             </div>
 
             <div class="mb-3">
@@ -60,14 +55,11 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
               <div class="invalid-feedback" id="confirmPasswordError"><?= e($errors['confirm_password'] ?? '') ?></div>
             </div>
 
-            <div class="mb-3">
-              <label for="telephone" class="form-label">Téléphone</label>
-              <input id="telephone" name="telephone" class="form-control <?= cls_invalid($errors,'telephone') ?>" value="<?= e($values['telephone'] ?? '') ?>">
-              <div class="invalid-feedback" id="telephoneError"><?= e($errors['telephone'] ?? '') ?></div>
-            </div>
-
             <button class="btn btn-primary w-100" type="submit">S'inscrire</button>
           </form>
+
+          <hr>
+          <p class="text-center mb-0">Déjà inscrit ? <a href="/login">Se connecter</a></p>
 
           <script src="/js/validation-ajax.js" defer></script>
         </div>

@@ -6,12 +6,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const map = {
         nom: { input: "#nom", err: "#nomError" },
-        prenom: { input: "#prenom", err: "#prenomError" },
         email: { input: "#email", err: "#emailError" },
         confirm_email: { input: "#confirm_email", err: "#confirmEmailError" },
         password: { input: "#password", err: "#passwordError" },
         confirm_password: { input: "#confirm_password", err: "#confirmPasswordError" },
-        telephone: { input: "#telephone", err: "#telephoneError" },
     };
 
     function setStatus(type, msg) {
@@ -36,10 +34,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function applyServerResult(data) {
-        if (data.values && data.values.telephone) {
-            document.querySelector("#telephone").value = data.values.telephone;
-        }
-
         Object.keys(map).forEach((k) => {
             const input = document.querySelector(map[k].input);
             const err = document.querySelector(map[k].err);

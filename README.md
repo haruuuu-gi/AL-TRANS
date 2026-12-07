@@ -1,36 +1,54 @@
-# Mini squelette FlightPHP MVC – Validation AJAX (PHP 7 + Bootstrap)
+# Taxi-brousse : application de gestion (Flight PHP + SQLite)
 
-## Objectif
-- Formulaire d’inscription avec **validation AJAX** (endpoint JSON) + **soumission finale** (POST classique).
-- **Une seule source de vérité** des règles de validation côté serveur (`app/services/Validator.php`).
+Projet en binôme, ITUniversity, décembre 2026. Étape actuelle : **authentification**.
 
 ## Prérequis
-- PHP 7.x
-- MySQL
-- Apache (XAMPP/WAMP/MAMP)
-- FlightPHP installé (recommandé via Composer)
+- PHP 8.1 ou plus, avec l'extension `pdo_sqlite`
+- Composer
 
-## Installation Flight (option Composer)
-1) Ouvrir un terminal dans le dossier du projet
-2) Installer les dépendances :
+## Installation
 ```bash
 composer install
+php -S localhost:8000 -t public public/index.php
 ```
-> Si vous êtes offline, vous pouvez préparer le dossier `vendor/` une fois en ligne et le copier sur les PCs des étudiants.
+Ouvrir http://localhost:8000. La base `database/sqlite.db` est créée automatiquement au premier
+lancement à partir de `database/schema.sql` (tables seulement, aucun compte).
 
-## Configuration DB
-1) Créer la base et la table : `database/schema.sql`
-2) Configurer l’accès DB : `app/config.php`
+Avec Apache (XAMPP), pointer le dossier `public/` comme racine du site ; `public/.htaccess` redirige tout vers `index.php`.
 
-## Lancement (XAMPP)
-- Placez le projet dans `htdocs/` (ou équivalent).
-- Accès : `http://localhost/flight-mvc-validation-skeleton/public/register`
+## Premier compte administrateur
+L'inscription crée toujours un compte `utilisateur`. Pour obtenir un administrateur, inscrivez-vous puis exécutez une fois :
+```sql
+UPDATE users SET role = 'administrateur' WHERE email = 'votre@email.mg';
+```
 
 ## Routes
-- GET  /register                 -> page formulaire
-- POST /register                 -> inscription (revalide + insert)
-- POST /api/validate/register     -> validation AJAX (JSON)
+| Méthode | Adresse | Rôle |
+|---|---|---|
+| GET | `/` | redirige vers `/login` ou `/dashboard` |
+| GET, POST | `/register` | visiteur : inscription (rôle `utilisateur` forcé côté serveur) |
+| GET, POST | `/login` | visiteur : connexion |
+| POST | `/logout` | connecté : déconnexion |
+| GET | `/dashboard` | connecté |
+| GET | `/admin` | administrateur seulement (sinon 403) |
+| POST | `/api/validate/register`, `/api/validate/login` | validation AJAX (JSON) |
 
-## Notes pédagogiques
-- AJAX améliore l’UX.
-- La sécurité reste côté serveur : `POST /register` **revalide toujours**.
+## Structure
+- `app/config/` : configuration, session, services, routes
+- `app/controllers/AuthController.php` : inscription, connexion, déconnexion
+- `app/helpers/Auth.php` : session, rôles (`requireRole`), jeton CSRF
+- `app/services/Validator.php` : règles de validation (une seule source de vérité, serveur)
+- `app/repositories/UserRepository.php` : requêtes SQL préparées
+- `app/model/Modelconnection.php` : connexion PDO SQLite
+- `database/schema.sql` : schéma de la base
+
+## Choix de sécurité (à justifier avec sources dans la note de recherche)
+- Mot de passe : `password_hash()` / `password_verify()`, jamais stocké en clair
+- Session PHP native, cookie `HttpOnly` + `SameSite=Lax`, `session_regenerate_id()` à la connexion
+- Jeton CSRF sur les formulaires qui modifient l'état (connexion, inscription, déconnexion)
+- Requêtes préparées (pas d'injection SQL), échappement des sorties HTML
+- Verrouillage temporaire après 5 échecs (15 min) : valeurs réglables dans `app/config/config.php`
+
+## Points ouverts
+- Mot de passe oublié par e-mail (niveau 3) : la table `password_resets` est prête, le code reste à écrire
+- Valeurs de verrouillage et longueur minimale du mot de passe : à appuyer sur une source citée

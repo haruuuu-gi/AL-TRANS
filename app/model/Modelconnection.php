@@ -1,32 +1,41 @@
 <?php
 namespace app\model;
+
 use PDO;
 use PDOException;
 
-class Modelconnection {
+class Modelconnection
+{
     private static ?PDO $pdo = null;
 
-    public static function getConnection(): PDO {
-        if (self::$pdo === null) {
-            // DSN PDO avec 127.0.0.1 pour éviter le socket Unix
-            // $dsn = "mysql:host=127.0.0.1;dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
-            $dsn = "mysql:host=127.0.0.1;dbname=tp_validation;charset=utf8mb4;port=3306";
-
-
-            try {
-                self::$pdo = new PDO(
-                    $dsn,
-                    DB_USER,
-                    DB_PASS,
-                    [
-                        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-                    ]
-                );
-            } catch (PDOException $e) {
-                die("Erreur de connexion à la base de données : " . $e->getMessage());
-            }
+    public static function getConnection(): PDO
+    {
+        if (self::$pdo !== null) {
+            return self::$pdo;
         }
-        return self::$pdo;
+
+        $cfg = \Flight::get('config')['database'];
+        $path = $cfg['path'];
+        $isNew = !file_exists($path) || filesize($path) === 0;
+
+        try {
+            $pdo = new PDO('sqlite:' . $path, null, null, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            ]);
+            // SQLite n'applique pas les clés étrangères sans cette option
+            $pdo->exec('PRAGMA foreign_keys = ON');
+
+            // Premier lancement : création des tables et des données de démo
+            if ($isNew) {
+                $pdo->exec(file_get_contents($cfg['schema']));
+            }
+        } catch (PDOException $e) {
+            error_log('Connexion base de données : ' . $e->getMessage());
+            http_response_code(500);
+            exit('Erreur de connexion à la base de données.');
+        }
+
+        return self::$pdo = $pdo;
     }
 }
