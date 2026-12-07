@@ -1,28 +1,22 @@
 <?php
+require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../app/bootstrap.php';
 
-/*
- * FlightPHP Framework
- * @copyright   Copyright (c) 2024, Mike Cao <mike@mikecao.com>, n0nag0n <n0nag0n@sky-9.com>
- * @license     MIT, http://flightphp.com/license
-                                                                  .____   __ _
-     __o__   _______ _ _  _                                     /     /
-     \    ~\                                                  /      /
-       \     '\                                         ..../      .'
-        . ' ' . ~\                                      ' /       /
-       .  _    .  ~ \  .+~\~ ~ ' ' " " ' ' ~ - - - - - -''_      /
-      .  <#  .  - - -/' . ' \  __                          '~ - \
-       .. -           ~-.._ / |__|  ( )  ( )  ( )  0  o    _ _    ~ .
-     .-'                                               .- ~    '-.    -.
-    <                      . ~ ' ' .             . - ~             ~ -.__~_. _ _
-      ~- .       N121PP  .          . . . . ,- ~
-            ' ~ - - - - =.   <#>    .         \.._
-                        .     ~      ____ _ .. ..  .- .
-                         .         '        ~ -.        ~ -.
-                           ' . . '               ~ - .       ~-.
-                                                       ~ - .      ~ .
-                                                              ~ -...0..~. ____
-   Cessna 402  (Wings)
-   by Dick Williams, rjw1@tyrell.net
-*/
-$ds = DIRECTORY_SEPARATOR;
-require(__DIR__. $ds . '..' . $ds . 'app' . $ds . 'config' . $ds . 'bootstrap.php');
+// charger tes fichiers comme tu veux
+require_once __DIR__ . '/../app/model/Modelconnection.php';
+require_once __DIR__ . '/../app/config.php';
+
+// dossier où se trouvent les vues
+Flight::set('flight.views.path', __DIR__ . '/../app/views');
+
+// enregistrer la DB correctement
+Flight::register('db', function() {
+    return \app\model\Modelconnection::getConnection();
+}, true);
+
+// charger les routes
+require_once __DIR__ . '/../app/routes.php';
+
+// démarrer Flight
+Flight::start();
+
