@@ -80,6 +80,25 @@ Flight::route(
     'POST /admin/chauffeurs/@id:[0-9]+/supprimer',
     'DriverController::delete'
 );
+
+
+
+// Gestion des voyages : administrateur et gestionnaire
+Flight::route('GET /admin/voyages', 'TripController::index');
+
+Flight::route('GET /admin/voyages/nouveau', 'TripController::showCreate');
+
+Flight::route('POST /admin/voyages/creer', 'TripController::create');
+
+Flight::route('GET /admin/voyages/@id:[0-9]+', 'TripController::showDetail');
+
+Flight::route('GET /admin/voyages/@id:[0-9]+/modifier', 'TripController::showEdit');
+
+Flight::route('POST /admin/voyages/@id:[0-9]+/modifier', 'TripController::update');
+
+Flight::route('POST /admin/voyages/@id:[0-9]+/statut', 'TripController::changeStatus');
+
+Flight::route('POST /admin/voyages/@id:[0-9]+/supprimer', 'TripController::delete');
 // Adresse inexistante
 Flight::map('notFound', function () {
     Flight::response()->status(404);

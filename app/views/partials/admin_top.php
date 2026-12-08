@@ -9,6 +9,7 @@ $menu = [
     ['key' => 'destinations', 'label' => 'Destinations',    'url' => '/admin/destinations'],
     ['key' => 'lignes',       'label' => 'Lignes et tarifs','url' => '/admin/lignes'],
     ['key' => 'chauffeurs',   'label' => 'Chauffeurs',      'url' => '/admin/chauffeurs'],
+    ['key' => 'voyages', 'label' => 'Voyages (horaires)', 'url' => '/admin/voyages'],
 ];
 ?>
 <!DOCTYPE html>
