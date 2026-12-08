@@ -10,6 +10,8 @@ $menu = [
     ['key' => 'lignes',       'label' => 'Lignes et tarifs','url' => '/admin/lignes'],
     ['key' => 'chauffeurs',   'label' => 'Chauffeurs',      'url' => '/admin/chauffeurs'],
     ['key' => 'voyages', 'label' => 'Voyages (horaires)', 'url' => '/admin/voyages'],
+    ['key' => 'reservations', 'label' => 'Réservations',       'url' => '/admin/reservations'],
+    ['key' => 'payments',     'label' => 'Paiements',          'url' => '/admin/paiements'],
 ];
 ?>
 <!DOCTYPE html>
@@ -26,7 +28,7 @@ $menu = [
 <header class="al-topbar">
   <div class="al-topbar-inner">
     <a class="al-brand" href="/admin" aria-label="Administration, tableau de bord">
-      <span><span class="al-brand-name">Mada <span>Brousse</span></span><span class="al-brand-caption">ADMINISTRATION</span></span>
+      <span><span class="al-brand-name">AL <span>TRANS</span></span><span class="al-brand-caption">ADMINISTRATION</span></span>
     </a>
     <div class="topbar-actions">
       <a class="al-btn-quiet" href="/">Voir le site</a>

@@ -99,6 +99,49 @@ Flight::route('POST /admin/voyages/@id:[0-9]+/modifier', 'TripController::update
 Flight::route('POST /admin/voyages/@id:[0-9]+/statut', 'TripController::changeStatus');
 
 Flight::route('POST /admin/voyages/@id:[0-9]+/supprimer', 'TripController::delete');
+
+
+
+
+
+// ==========================================
+// GESTION DES RÉSERVATIONS
+// ==========================================
+
+// Liste des réservations
+Flight::route(
+    'GET /admin/reservations',
+    'ReservationController::index'
+);
+
+// Détails d'une réservation
+Flight::route(
+    'GET /admin/reservations/@id:[0-9]+',
+    'ReservationController::detail'
+);
+
+// Modifier le statut d'une réservation
+Flight::route(
+    'POST /admin/reservations/@id:[0-9]+/statut',
+    'ReservationController::updateStatus'
+);
+
+
+// ==========================================
+// GESTION DES PAIEMENTS
+// ==========================================
+
+// Liste des paiements
+Flight::route(
+    'GET /admin/paiements',
+    'PaymentController::index'
+);
+
+// Détails d'un paiement
+Flight::route(
+    'GET /admin/paiements/@id:[0-9]+',
+    'PaymentController::detail'
+);
 // Adresse inexistante
 Flight::map('notFound', function () {
     Flight::response()->status(404);
