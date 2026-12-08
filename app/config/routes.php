@@ -50,6 +50,36 @@ Flight::route('POST /admin/lignes/creer', 'RouteController::create');
 Flight::route('GET /admin/lignes/@id:[0-9]+/modifier', 'RouteController::showEdit');
 Flight::route('POST /admin/lignes/@id:[0-9]+/modifier', 'RouteController::update');
 Flight::route('POST /admin/lignes/@id:[0-9]+/supprimer', 'RouteController::delete');
+
+
+
+// Gestion des chauffeurs : administrateur et gestionnaire
+
+Flight::route('GET /admin/chauffeurs', 'DriverController::index');
+
+Flight::route('GET /admin/chauffeurs/nouveau', 'DriverController::showCreate');
+
+Flight::route('POST /admin/chauffeurs/creer', 'DriverController::create');
+
+Flight::route(
+    'GET /admin/chauffeurs/@id:[0-9]+',
+    'DriverController::showDetail'
+);
+
+Flight::route(
+    'GET /admin/chauffeurs/@id:[0-9]+/modifier',
+    'DriverController::showEdit'
+);
+
+Flight::route(
+    'POST /admin/chauffeurs/@id:[0-9]+/modifier',
+    'DriverController::update'
+);
+
+Flight::route(
+    'POST /admin/chauffeurs/@id:[0-9]+/supprimer',
+    'DriverController::delete'
+);
 // Adresse inexistante
 Flight::map('notFound', function () {
     Flight::response()->status(404);
