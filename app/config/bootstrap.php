@@ -28,6 +28,5 @@ session_start();
 
 require __DIR__ . $ds . 'services.php';
 require __DIR__ . $ds . 'routes.php';
-require_once __DIR__ . '/../repositories/FareRepository.php';
 
 $app->start();

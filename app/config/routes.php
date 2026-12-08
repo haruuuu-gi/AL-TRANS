@@ -5,7 +5,7 @@
  */
 
 Flight::route('GET /', function () {
-    $fares = (new FareRepository(Flight::db()))->getActiveFares();
+    $fares = (new RouteRepository(Flight::db()))->publicFares();
     Flight::render('home', ['signedIn' => Auth::check(), 'fares' => $fares]);
 });
 Flight::route('GET /trajets', function () {
@@ -43,13 +43,13 @@ Flight::route('POST /gestionnaire/tarifs/modifier', 'AuthController::updateFare'
 Flight::route('POST /gestionnaire/tarifs/statut', 'AuthController::toggleFare');
 
 // Destinations (villes) : admin et gestionnaire
-Flight::route('GET /admin/destinations', 'CityController::index');
-Flight::route('GET /admin/destinations/nouvelle', 'CityController::showCreate');
-Flight::route('POST /admin/destinations/creer', 'CityController::create');
-Flight::route('GET /admin/destinations/@id:[0-9]+/modifier', 'CityController::showEdit');
-Flight::route('POST /admin/destinations/@id:[0-9]+/modifier', 'CityController::update');
-Flight::route('POST /admin/destinations/@id:[0-9]+/supprimer', 'CityController::delete');
-
+// Lignes et tarifs : admin et gestionnaire
+Flight::route('GET /admin/lignes', 'RouteController::index');
+Flight::route('GET /admin/lignes/nouvelle', 'RouteController::showCreate');
+Flight::route('POST /admin/lignes/creer', 'RouteController::create');
+Flight::route('GET /admin/lignes/@id:[0-9]+/modifier', 'RouteController::showEdit');
+Flight::route('POST /admin/lignes/@id:[0-9]+/modifier', 'RouteController::update');
+Flight::route('POST /admin/lignes/@id:[0-9]+/supprimer', 'RouteController::delete');
 // Adresse inexistante
 Flight::map('notFound', function () {
     Flight::response()->status(404);

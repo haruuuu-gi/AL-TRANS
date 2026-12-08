@@ -70,7 +70,7 @@
         </div>
         <p class="panel-copy" style="margin-top:16px">Les modules opérationnels ne sont pas encore implémentés.</p>
         <?php if (!empty($canManageRates)): ?>
-          <p style="margin:18px 0 0"><a class="al-btn-dark" href="/gestionnaire/tarifs">Gérer les destinations et tarifs <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+          <p style="margin:18px 0 0"><a class="al-btn-dark" href="/admin/lignes">Gérer les destinations et tarifs <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
         <?php endif; ?>
       </section>
     <?php endif; ?>

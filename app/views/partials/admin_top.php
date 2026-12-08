@@ -7,7 +7,7 @@ $menu = [
     ['key' => 'home',         'label' => 'Tableau de bord', 'url' => '/admin'],
     ['key' => 'comptes',      'label' => 'Comptes',         'url' => '/admin/comptes'],
     ['key' => 'destinations', 'label' => 'Destinations',    'url' => '/admin/destinations'],
-    ['key' => 'tarifs',       'label' => 'Tarifs',          'url' => '/gestionnaire/tarifs'],
+    ['key' => 'lignes',       'label' => 'Lignes et tarifs','url' => '/admin/lignes'],
 ];
 ?>
 <!DOCTYPE html>
