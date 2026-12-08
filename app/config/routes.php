@@ -32,7 +32,8 @@ Flight::route('POST /logout', 'AuthController::logout');
 
 // Pages protégées
 Flight::route('GET /dashboard', 'AuthController::dashboard');
-Flight::route('GET /admin', 'AuthController::adminOnly');
+Flight::route('GET /admin', 'AdminController::home');
+Flight::route('GET /admin/comptes', 'AuthController::adminOnly');
 Flight::route('POST /admin/comptes/creer', 'AuthController::createManagedAccount');
 Flight::route('POST /admin/comptes/role', 'AuthController::changeAccountRole');
 Flight::route('POST /admin/comptes/statut', 'AuthController::toggleAccountStatus');
@@ -40,6 +41,14 @@ Flight::route('GET /gestionnaire/tarifs', 'AuthController::manageFares');
 Flight::route('POST /gestionnaire/tarifs/ajouter', 'AuthController::createFare');
 Flight::route('POST /gestionnaire/tarifs/modifier', 'AuthController::updateFare');
 Flight::route('POST /gestionnaire/tarifs/statut', 'AuthController::toggleFare');
+
+// Destinations (villes) : admin et gestionnaire
+Flight::route('GET /admin/destinations', 'CityController::index');
+Flight::route('GET /admin/destinations/nouvelle', 'CityController::showCreate');
+Flight::route('POST /admin/destinations/creer', 'CityController::create');
+Flight::route('GET /admin/destinations/@id:[0-9]+/modifier', 'CityController::showEdit');
+Flight::route('POST /admin/destinations/@id:[0-9]+/modifier', 'CityController::update');
+Flight::route('POST /admin/destinations/@id:[0-9]+/supprimer', 'CityController::delete');
 
 // Adresse inexistante
 Flight::map('notFound', function () {

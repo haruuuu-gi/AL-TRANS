@@ -454,6 +454,13 @@ class AuthController
     public static function dashboard()
     {
         Auth::requireRole(); // connecté suffit
+
+        // L'administrateur a son propre tableau de bord simple
+        if (Auth::role() === 'administrateur') {
+            Flight::redirect('/admin');
+            exit;
+        }
+
         Flight::render('dashboard/index', [
             'name' => $_SESSION['user_name'],
             'role' => Auth::role(),
@@ -482,7 +489,7 @@ class AuthController
     private static function redirectToAdmin(string $message, string $type = 'success')
     {
         $_SESSION['admin_flash'] = ['message' => $message, 'type' => $type];
-        Flight::redirect('/admin');
+        Flight::redirect('/admin/comptes');
     }
 
     public static function createManagedAccount()

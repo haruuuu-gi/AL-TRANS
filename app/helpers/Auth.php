@@ -11,24 +11,33 @@ class Auth
         'public.rates' => ['visiteur', 'utilisateur', 'gestionnaire', 'administrateur'],
         'auth.login' => ['visiteur'],
         'auth.forgot_password' => ['visiteur'],
-        'order.create' => ['utilisateur', 'gestionnaire'],
-        'order.own.read' => ['utilisateur', 'gestionnaire'],
-        'order.own.update' => ['utilisateur', 'gestionnaire'],
-        'order.own.cancel' => ['utilisateur', 'gestionnaire'],
-        'order.all.read' => ['gestionnaire'],
-        'dispatch.assign' => ['gestionnaire'],
-        'drivers.manage' => ['gestionnaire'],
-        'vehicles.manage' => ['gestionnaire'],
-        'rates.manage' => ['gestionnaire'],
-        'reports.view' => ['gestionnaire'],
-        'exports.create' => ['gestionnaire'],
-        'billing.manage' => ['gestionnaire'],
+
+        // Client : il réserve et gère seulement ses propres réservations
+        'order.create' => ['utilisateur'],
+        'order.own.read' => ['utilisateur'],
+        'order.own.update' => ['utilisateur'],
+        'order.own.cancel' => ['utilisateur'],
+
+        // Exploitation : gestionnaire ET administrateur
+        'order.all.read' => ['gestionnaire', 'administrateur'],
+        'dispatch.assign' => ['gestionnaire', 'administrateur'],
+        'drivers.manage' => ['gestionnaire', 'administrateur'],
+        'vehicles.manage' => ['gestionnaire', 'administrateur'],
+        'cities.manage' => ['gestionnaire', 'administrateur'],
+        'trips.manage' => ['gestionnaire', 'administrateur'],
+        'rates.manage' => ['gestionnaire', 'administrateur'],
+        'payments.view' => ['gestionnaire', 'administrateur'],
+        'reports.view' => ['gestionnaire', 'administrateur'],
+        'exports.create' => ['gestionnaire', 'administrateur'],
+        'billing.manage' => ['gestionnaire', 'administrateur'],
+
+        // Plateforme : administrateur seulement
+        'admin.access' => ['administrateur'],
         'accounts.manage' => ['administrateur'],
         'roles.manage' => ['administrateur'],
         'audit.view' => ['administrateur'],
         'system.settings' => ['administrateur'],
     ];
-
     public static function login(array $user)
     {
         session_regenerate_id(true); // évite la fixation de session
