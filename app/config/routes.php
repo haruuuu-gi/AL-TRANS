@@ -37,10 +37,14 @@ Flight::route('GET /admin/comptes', 'AuthController::adminOnly');
 Flight::route('POST /admin/comptes/creer', 'AuthController::createManagedAccount');
 Flight::route('POST /admin/comptes/role', 'AuthController::changeAccountRole');
 Flight::route('POST /admin/comptes/statut', 'AuthController::toggleAccountStatus');
-Flight::route('GET /gestionnaire/tarifs', 'AuthController::manageFares');
-Flight::route('POST /gestionnaire/tarifs/ajouter', 'AuthController::createFare');
-Flight::route('POST /gestionnaire/tarifs/modifier', 'AuthController::updateFare');
-Flight::route('POST /gestionnaire/tarifs/statut', 'AuthController::toggleFare');
+
+Flight::route('GET /gestionnaire/tarifs', function () {
+    Flight::redirect('/admin/lignes');
+});
+// Flight::route('GET /gestionnaire/tarifs', 'AuthController::manageFares');
+// Flight::route('POST /gestionnaire/tarifs/ajouter', 'AuthController::createFare');
+// Flight::route('POST /gestionnaire/tarifs/modifier', 'AuthController::updateFare');
+// Flight::route('POST /gestionnaire/tarifs/statut', 'AuthController::toggleFare');
 
 // Destinations (villes) : admin et gestionnaire
 // Lignes et tarifs : admin et gestionnaire
@@ -141,6 +145,13 @@ Flight::route(
 Flight::route(
     'GET /admin/paiements/@id:[0-9]+',
     'PaymentController::detail'
+);
+Flight::route('GET /admin/activites', 'ActivityController::index');
+
+Flight::route('GET /admin/dashboard', 'DashboardController::index');
+Flight::route(
+    'GET /admin/activites',
+    ['ActivityController', 'index']
 );
 // Adresse inexistante
 Flight::map('notFound', function () {

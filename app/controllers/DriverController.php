@@ -233,7 +233,7 @@ class DriverController
 
             return;
         }
-
+        Audit::log('creation', 'driver', (int)$id, $values['full_name']);
         self::flashAndGo(
             'Le chauffeur « ' . $values['full_name'] . ' » a été ajouté.'
         );
@@ -315,7 +315,7 @@ class DriverController
 
             return;
         }
-
+        Audit::log('modification', 'driver', (int)$id, $values['full_name']);
         self::flashAndGo(
             'Le chauffeur « ' . $values['full_name'] . ' » a été modifié.'
         );
@@ -345,6 +345,7 @@ class DriverController
         }
 
         self::repo()->softDelete((int)$id);
+        Audit::log('suppression', 'driver', (int)$id, $driver['full_name']);
 
         self::flashAndGo(
             'Le chauffeur « ' . $driver['full_name'] . ' » a été supprimé.'

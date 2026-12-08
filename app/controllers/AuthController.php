@@ -161,6 +161,7 @@ class AuthController
 
         $repo->recordSuccessfulLogin($user['id']);
         Auth::login($user);
+        Audit::log('connexion', 'user', (int)$user['id'], $user['email']);
         Flight::redirect('/dashboard');
     }
 
@@ -338,6 +339,7 @@ class AuthController
             Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
             exit;
         }
+        Audit::log('deconnexion', 'user', (int)$_SESSION['user_id']);
         Auth::logout();
         Flight::redirect('/login');
     }
@@ -415,12 +417,13 @@ class AuthController
         }
 
         try {
-            self::repo()->createWithRole($name, $email, password_hash($password, PASSWORD_DEFAULT), $role);
+            $newId = self::repo()->createWithRole($name, $email, password_hash($password, PASSWORD_DEFAULT), $role);
         } catch (PDOException $e) {
             self::redirectToAdmin('Cette adresse e-mail est déjà associée à un compte.', 'danger');
             return;
         }
         self::redirectToAdmin('Le compte a été créé avec le rôle « ' . $role . ' ».');
+        Audit::log('creation', 'user', isset($newId) ? (int)$newId : null, $email . ' (' . $role . ')');
     }
 
     public static function changeAccountRole()
@@ -445,6 +448,7 @@ class AuthController
             self::redirectToAdmin('Action refusée : il faut conserver au moins un administrateur actif.', 'danger');
             return;
         }
+        Audit::log('changement_role', 'user', (int)$id, 'nouveau rôle : ' . $role);
         self::redirectToAdmin('Le rôle du compte a été mis à jour.');
     }
 
@@ -470,6 +474,7 @@ class AuthController
             self::redirectToAdmin('Action refusée : il faut conserver au moins un administrateur actif.', 'danger');
             return;
         }
+        Audit::log($active ? 'activation' : 'desactivation', 'user', (int)$id);
         self::redirectToAdmin($active ? 'Le compte a été activé.' : 'Le compte a été désactivé.');
     }
 }

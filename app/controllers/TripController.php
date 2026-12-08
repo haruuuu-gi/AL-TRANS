@@ -21,7 +21,7 @@ class TripController
             Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
         }
     }
-
+   
     private static function flashAndGo(string $message, string $type = 'success'): void
     {
         $_SESSION['trip_flash'] = [
@@ -213,6 +213,7 @@ class TripController
             ]);
             return;
         }
+        Audit::log('creation', 'trip', (int)$id, $values['departure_at']);
 
         self::flashAndGo('Le voyage a été créé avec succès.');
     }
@@ -283,6 +284,7 @@ class TripController
             ]);
             return;
         }
+        Audit::log('modification', 'trip', (int)$id, $values['departure_at']);
 
         self::flashAndGo('Le voyage a été modifié.');
     }
@@ -306,7 +308,7 @@ class TripController
         }
 
         self::repo()->updateStatus((int)$id, $status);
-
+        Audit::log('changement_statut', 'trip', (int)$id, 'nouveau statut : ' . $status);
         self::flashAndGo('Le statut du voyage a été modifié.');
     }
 
@@ -331,7 +333,7 @@ class TripController
         }
 
         $repo->softDelete((int)$id);
-
+        Audit::log('suppression', 'trip', (int)$id);
         self::flashAndGo('Le voyage a été supprimé.');
     }
 }

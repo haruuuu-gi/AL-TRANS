@@ -4,15 +4,18 @@ $active = $active ?? '';
 $pageTitle = $pageTitle ?? 'Administration';
 
 $menu = [
-    ['key' => 'home',         'label' => 'Tableau de bord', 'url' => '/admin'],
-    ['key' => 'comptes',      'label' => 'Comptes',         'url' => '/admin/comptes'],
-    ['key' => 'destinations', 'label' => 'Destinations',    'url' => '/admin/destinations'],
-    ['key' => 'lignes',       'label' => 'Lignes et tarifs','url' => '/admin/lignes'],
-    ['key' => 'chauffeurs',   'label' => 'Chauffeurs',      'url' => '/admin/chauffeurs'],
-    ['key' => 'voyages', 'label' => 'Voyages (horaires)', 'url' => '/admin/voyages'],
-    ['key' => 'reservations', 'label' => 'Réservations',       'url' => '/admin/reservations'],
-    ['key' => 'payments',     'label' => 'Paiements',          'url' => '/admin/paiements'],
+  ['key' => 'home',         'label' => 'Accueil',            'url' => '/admin',              'perm' => 'admin.access'],
+  ['key' => 'dashboard',    'label' => 'Tableau de bord',    'url' => '/admin/dashboard',    'perm' => 'reports.view'],
+  ['key' => 'comptes',      'label' => 'Comptes',            'url' => '/admin/comptes',      'perm' => 'accounts.manage'],
+  ['key' => 'lignes',       'label' => 'Lignes et tarifs',   'url' => '/admin/lignes',       'perm' => 'rates.manage'],
+  ['key' => 'chauffeurs',   'label' => 'Chauffeurs',         'url' => '/admin/chauffeurs',   'perm' => 'drivers.manage'],
+  ['key' => 'voyages',      'label' => 'Voyages (horaires)', 'url' => '/admin/voyages',      'perm' => 'trips.manage'],
+  ['key' => 'reservations', 'label' => 'Réservations',       'url' => '/admin/reservations', 'perm' => 'order.all.read'],
+  ['key' => 'payments',     'label' => 'Paiements',          'url' => '/admin/paiements',    'perm' => 'payments.view'],
+  ['key' => 'activities',   'label' => 'Journal d’activité', 'url' => '/admin/activites',    'perm' => 'audit.view'],
 ];
+$menu = array_values(array_filter($menu, fn($item) => Auth::can($item['perm'])));
+$brandUrl = Auth::can('admin.access') ? '/admin' : '/admin/dashboard';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -27,7 +30,7 @@ $menu = [
 <body class="al-page al-app">
 <header class="al-topbar">
   <div class="al-topbar-inner">
-    <a class="al-brand" href="/admin" aria-label="Administration, tableau de bord">
+  <a class="al-brand" href="<?= $h($brandUrl) ?>" aria-label="Administration, tableau de bord">
       <span><span class="al-brand-name">AL <span>TRANS</span></span><span class="al-brand-caption">ADMINISTRATION</span></span>
     </a>
     <div class="topbar-actions">

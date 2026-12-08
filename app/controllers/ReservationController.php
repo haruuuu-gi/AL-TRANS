@@ -138,6 +138,7 @@ class ReservationController
             ReservationRepository::statuses(),
             true
         )) {
+            Audit::log('changement_statut', 'reservation', $id, 'nouveau statut : ' . $status);
             self::flashAndGo('Statut invalide.', 'danger');
             return;
         }
