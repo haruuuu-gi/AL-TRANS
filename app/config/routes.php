@@ -5,7 +5,14 @@
  */
 
 Flight::route('GET /', function () {
-    Flight::redirect(Auth::check() ? '/dashboard' : '/login');
+    $fares = (new FareRepository(Flight::db()))->getActiveFares();
+    Flight::render('home', ['signedIn' => Auth::check(), 'fares' => $fares]);
+});
+Flight::route('GET /trajets', function () {
+    Flight::redirect('/#trajets');
+});
+Flight::route('GET /tarifs', function () {
+    Flight::redirect('/#tarifs');
 });
 
 // Inscription
@@ -17,11 +24,22 @@ Flight::route('POST /api/validate/register', 'AuthController::validateRegisterAj
 Flight::route('GET /login', 'AuthController::showLogin');
 Flight::route('POST /login', 'AuthController::postLogin');
 Flight::route('POST /api/validate/login', 'AuthController::validateLoginAjax');
+Flight::route('GET /forgot-password', 'AuthController::showForgotPassword');
+Flight::route('POST /forgot-password', 'AuthController::postForgotPassword');
+Flight::route('GET /reset-password', 'AuthController::showResetPassword');
+Flight::route('POST /reset-password', 'AuthController::postResetPassword');
 Flight::route('POST /logout', 'AuthController::logout');
 
 // Pages protégées
 Flight::route('GET /dashboard', 'AuthController::dashboard');
 Flight::route('GET /admin', 'AuthController::adminOnly');
+Flight::route('POST /admin/comptes/creer', 'AuthController::createManagedAccount');
+Flight::route('POST /admin/comptes/role', 'AuthController::changeAccountRole');
+Flight::route('POST /admin/comptes/statut', 'AuthController::toggleAccountStatus');
+Flight::route('GET /gestionnaire/tarifs', 'AuthController::manageFares');
+Flight::route('POST /gestionnaire/tarifs/ajouter', 'AuthController::createFare');
+Flight::route('POST /gestionnaire/tarifs/modifier', 'AuthController::updateFare');
+Flight::route('POST /gestionnaire/tarifs/statut', 'AuthController::toggleFare');
 
 // Adresse inexistante
 Flight::map('notFound', function () {

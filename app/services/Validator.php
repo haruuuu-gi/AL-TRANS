@@ -11,7 +11,7 @@ class Validator
         return true;
     }
 
-    public static function validateRegister(array $input, UserRepository $repo = null)
+    public static function validateRegister(array $input, ?UserRepository $repo = null)
     {
         $min = (int)(Flight::get('config')['auth']['password_min'] ?? 8);
 

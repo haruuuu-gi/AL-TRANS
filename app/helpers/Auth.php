@@ -5,11 +5,36 @@
  */
 class Auth
 {
+    private const PERMISSIONS = [
+        'public.home' => ['visiteur', 'utilisateur', 'gestionnaire', 'administrateur'],
+        'public.routes' => ['visiteur', 'utilisateur', 'gestionnaire', 'administrateur'],
+        'public.rates' => ['visiteur', 'utilisateur', 'gestionnaire', 'administrateur'],
+        'auth.login' => ['visiteur'],
+        'auth.forgot_password' => ['visiteur'],
+        'order.create' => ['utilisateur', 'gestionnaire'],
+        'order.own.read' => ['utilisateur', 'gestionnaire'],
+        'order.own.update' => ['utilisateur', 'gestionnaire'],
+        'order.own.cancel' => ['utilisateur', 'gestionnaire'],
+        'order.all.read' => ['gestionnaire'],
+        'dispatch.assign' => ['gestionnaire'],
+        'drivers.manage' => ['gestionnaire'],
+        'vehicles.manage' => ['gestionnaire'],
+        'rates.manage' => ['gestionnaire'],
+        'reports.view' => ['gestionnaire'],
+        'exports.create' => ['gestionnaire'],
+        'billing.manage' => ['gestionnaire'],
+        'accounts.manage' => ['administrateur'],
+        'roles.manage' => ['administrateur'],
+        'audit.view' => ['administrateur'],
+        'system.settings' => ['administrateur'],
+    ];
+
     public static function login(array $user)
     {
         session_regenerate_id(true); // évite la fixation de session
         $_SESSION['user_id']   = (int)$user['id'];
         $_SESSION['user_name'] = $user['nom'];
+        // Le rôle vient de la base et reste dans la session serveur, jamais dans l'URL.
         $_SESSION['user_role'] = $user['role'];
     }
 
@@ -33,6 +58,32 @@ class Auth
         return $_SESSION['user_role'] ?? 'visiteur';
     }
 
+    public static function can(string $permission): bool
+    {
+        return isset(self::PERMISSIONS[$permission])
+            && in_array(self::role(), self::PERMISSIONS[$permission], true);
+    }
+
+    public static function requireGuest()
+    {
+        if (self::check()) {
+            Flight::redirect('/dashboard');
+            exit;
+        }
+    }
+
+    public static function requirePermission(string $permission)
+    {
+        if (!self::check()) {
+            Flight::redirect('/login');
+            exit;
+        }
+        if (!self::can($permission)) {
+            Flight::halt(403, '403 : action interdite pour votre rôle.');
+            exit;
+        }
+    }
+
     // À appeler au début d'une route réservée. Sans rôle indiqué : connecté suffit.
     public static function requireRole(array $roles = [])
     {
@@ -42,6 +93,7 @@ class Auth
         }
         if ($roles && !in_array(self::role(), $roles, true)) {
             Flight::halt(403, '403 : action interdite pour votre rôle.');
+            exit;
         }
     }
 

@@ -11,27 +11,51 @@ Projet en binôme, ITUniversity, décembre 2026. Étape actuelle : **authentific
 composer install
 php -S localhost:8000 -t public public/index.php
 ```
-Ouvrir http://localhost:8000. La base `database/sqlite.db` est créée automatiquement au premier
-lancement à partir de `database/schema.sql` (tables seulement, aucun compte).
+Ouvrir http://localhost:8000. La base `database/sqlite.db` est créée automatiquement et les
+migrations SQL non encore appliquées de `database/migrations/` sont exécutées au démarrage.
+Chaque migration est un fichier `.sql` numéroté ; ajoutez un nouveau fichier pour chaque changement
+de schéma. Aucun compte n'est créé automatiquement.
 
 Avec Apache (XAMPP), pointer le dossier `public/` comme racine du site ; `public/.htaccess` redirige tout vers `index.php`.
 
+## Mot de passe oublié
+La page `/forgot-password` envoie un lien de réinitialisation à durée limitée par le service `mail()` de PHP.
+Configurez le serveur de courrier PHP ainsi que les variables d’environnement `AL_TRANS_MAIL_FROM`
+(adresse expéditrice) et `AL_TRANS_APP_URL` (URL publique complète, par ex. `https://altrans.example`)
+pour que l’envoi fonctionne en production. En local, sans serveur mail configuré, le formulaire reste
+neutre mais aucun courrier ne peut être livré ; l’échec est enregistré dans le journal PHP. Les liens
+expirent après 30 minutes et sont limités à trois demandes par compte et par heure.
+
 ## Premier compte administrateur
-L'inscription crée toujours un compte `utilisateur`. Pour obtenir un administrateur, inscrivez-vous puis exécutez une fois :
-```sql
-UPDATE users SET role = 'administrateur' WHERE email = 'votre@email.mg';
-```
+L'inscription publique crée toujours un compte `utilisateur`. Pour créer le premier administrateur,
+lancez `php bin/create_first_admin.php` dans un terminal du projet ; le script demande le nom, l’e-mail
+et le mot de passe (saisie masquée), puis crée le rôle `administrateur` sans exposer de secret dans l’URL.
+Le script refuse de créer un second premier administrateur si un administrateur actif existe déjà.
+Ensuite, connectez-vous et ouvrez `/admin` pour créer/désactiver les comptes et attribuer les rôles.
 
 ## Routes
 | Méthode | Adresse | Rôle |
 |---|---|---|
-| GET | `/` | redirige vers `/login` ou `/dashboard` |
+| GET | `/` | accueil public, trajets et tarifs consultables sans compte |
+| GET | `/trajets`, `/tarifs` | raccourcis vers les sections publiques de l’accueil |
 | GET, POST | `/register` | visiteur : inscription (rôle `utilisateur` forcé côté serveur) |
 | GET, POST | `/login` | visiteur : connexion |
 | POST | `/logout` | connecté : déconnexion |
 | GET | `/dashboard` | connecté |
 | GET | `/admin` | administrateur seulement (sinon 403) |
+| POST | `/admin/comptes/creer`, `/role`, `/statut` | administrateur, jeton CSRF obligatoire |
+| GET | `/gestionnaire/tarifs` | gestionnaire : consulter, ajouter, modifier ou masquer les tarifs |
+| POST | `/gestionnaire/tarifs/ajouter`, `/modifier`, `/statut` | gestionnaire, jeton CSRF obligatoire |
 | POST | `/api/validate/register`, `/api/validate/login` | validation AJAX (JSON) |
+
+## Autorisations par rôle
+La matrice est centralisée dans `app/helpers/Auth.php` : le visiteur correspond à l’absence de session,
+l’utilisateur et le gestionnaire peuvent gérer leurs propres commandes, le gestionnaire dispose en plus
+des opérations (commandes globales, affectations, ressources, rapports et facturation), et l’administrateur
+gère les comptes et les rôles. L’administrateur n’a pas les droits de
+commande/gestionnaire. Les contrôles sont faits côté serveur. Les tarifs sont enregistrés dans SQLite,
+modifiés depuis `/gestionnaire/tarifs` et affichés sur l’accueil lorsqu’ils sont actifs. Les autres
+écrans métier (audit et paramètres système) restent à développer avant d’être accessibles.
 
 ## Structure
 - `app/config/` : configuration, session, services, routes
@@ -39,8 +63,10 @@ UPDATE users SET role = 'administrateur' WHERE email = 'votre@email.mg';
 - `app/helpers/Auth.php` : session, rôles (`requireRole`), jeton CSRF
 - `app/services/Validator.php` : règles de validation (une seule source de vérité, serveur)
 - `app/repositories/UserRepository.php` : requêtes SQL préparées
+- `app/repositories/FareRepository.php` : lecture et modification des tarifs SQLite
+- `app/views/manager/fares.php` : interface de gestion des tarifs réservée au gestionnaire
 - `app/model/Modelconnection.php` : connexion PDO SQLite
-- `database/schema.sql` : schéma de la base
+- `database/migrations/` : une migration SQL versionnée par fichier
 
 ## Choix de sécurité (à justifier avec sources dans la note de recherche)
 - Mot de passe : `password_hash()` / `password_verify()`, jamais stocké en clair
@@ -50,5 +76,5 @@ UPDATE users SET role = 'administrateur' WHERE email = 'votre@email.mg';
 - Verrouillage temporaire après 5 échecs (15 min) : valeurs réglables dans `app/config/config.php`
 
 ## Points ouverts
-- Mot de passe oublié par e-mail (niveau 3) : la table `password_resets` est prête, le code reste à écrire
+- Mot de passe oublié par e-mail : nécessite la configuration d’un service mail PHP en production
 - Valeurs de verrouillage et longueur minimale du mot de passe : à appuyer sur une source citée

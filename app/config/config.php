@@ -27,12 +27,18 @@ return [
     'database' => [
         'driver' => 'sqlite',
         'path'   => __DIR__ . $ds . '..' . $ds . '..' . $ds . 'database' . $ds . 'sqlite.db',
-        'schema' => __DIR__ . $ds . '..' . $ds . '..' . $ds . 'database' . $ds . 'schema.sql',
+        'migrations' => __DIR__ . $ds . '..' . $ds . '..' . $ds . 'database' . $ds . 'migrations',
     ],
     'auth' => [
         // Valeurs à justifier avec une source dans la note de recherche
         'max_attempts'    => 5,
         'lock_minutes'    => 15,
         'password_min'    => 8,
+        'reset_minutes'   => 30,
+        'reset_max_requests_per_hour' => 3,
+    ],
+    'mail' => [
+        'from' => getenv('AL_TRANS_MAIL_FROM') ?: '',
+        'app_url' => getenv('AL_TRANS_APP_URL') ?: '',
     ],
 ];
