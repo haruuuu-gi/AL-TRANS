@@ -16,7 +16,7 @@ $app = Flight::app();
 $config = require __DIR__ . $ds . 'config.php';
 Flight::set('config', $config);
 
-// Session : cookie non accessible en JavaScript, envoyé seulement depuis ce site
+
 session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
@@ -28,5 +28,6 @@ session_start();
 
 require __DIR__ . $ds . 'services.php';
 require __DIR__ . $ds . 'routes.php';
+require_once __DIR__ . '/../repositories/FareRepository.php';
 
 $app->start();
