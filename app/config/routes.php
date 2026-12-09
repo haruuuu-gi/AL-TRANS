@@ -37,6 +37,9 @@ Flight::route('POST /logout', 'AuthController::logout');
 
 // Pages protégées
 Flight::route('GET /dashboard', 'AuthController::dashboard');
+Flight::route('GET /parametres', 'AuthController::settings');
+Flight::route('POST /parametres/profil', 'AuthController::updateProfile');
+Flight::route('POST /parametres/mot-de-passe', 'AuthController::changeOwnPassword');
 Flight::route('GET /admin', 'AdminController::home');
 Flight::route('GET /admin/comptes', 'AuthController::adminOnly');
 Flight::route('POST /admin/comptes/creer', 'AuthController::createManagedAccount');

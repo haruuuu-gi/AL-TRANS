@@ -172,6 +172,19 @@ body.al-page {
 .role-badge { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: 999px; color: #176f65; background: #e4f6f1; font-size: 11px; font-weight: 900; }
 .role-badge::before { width: 7px; height: 7px; border-radius: 50%; background: #33af87; content: ""; }
 .dashboard-footer { padding: 23px 0 0; color: #8795a1; font-size: 11px; text-align: center; }
+.account-settings-page { max-width: 1050px; }
+.settings-hero { min-height: 220px; margin-bottom: 20px; }
+.settings-hero h1 { font-size: clamp(29px, 4vw, 42px); }
+.settings-flash { margin-bottom: 18px; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px; }
+.settings-card { min-width: 0; padding: 24px; }
+.settings-card .panel-heading { margin-bottom: 20px; }
+.settings-card .panel-icon { font-size: 22px; font-weight: 700; }
+.settings-form { display: grid; gap: 3px; }
+.settings-form .form-label { color: #40586a; font-size: 12px; font-weight: 800; }
+.settings-form .form-control { min-height: 44px; font-size: 13px; }
+.settings-form .form-text { color: #82909b; font-size: 10px; }
+.settings-form .al-btn-dark { justify-self: start; margin-top: 6px; }
 .public-hero { min-height: 360px; }
 .public-hero .dashboard-hero-content { max-width: 720px; }
 .public-hero h1 { font-size: clamp(40px, 6vw, 66px); }
@@ -351,6 +364,9 @@ body.al-page {
   .dashboard-hero::before, .dashboard-hero::after { right: 1%; }
 }
 @media (max-width: 680px) {
+  .settings-grid { grid-template-columns: 1fr; gap: 13px; }
+  .settings-card { padding: 20px; }
+  .settings-form .al-btn-dark { width: 100%; }
   .auth-shell { display: block; min-height: 100vh; padding: 24px 16px; background: radial-gradient(ellipse at 10% 0, rgba(66,194,181,.12), transparent 40%), var(--al-canvas); }
   .auth-story { display: none; }
   .auth-main { min-height: calc(100vh - 48px); padding: 0; }

@@ -367,6 +367,137 @@ class AuthController
         ]);
     }
 
+    public static function settings(): void
+    {
+        Auth::requireRole();
+        $user = self::repo()->getUserById((int)$_SESSION['user_id']);
+        if (!$user) {
+            Auth::logout();
+            Flight::redirect('/login');
+            return;
+        }
+
+        $flash = $_SESSION['settings_flash'] ?? null;
+        unset($_SESSION['settings_flash']);
+        $values = $flash['profile_values'] ?? [
+            'nom' => $user['nom'],
+            'email' => $user['email'],
+        ];
+
+        Flight::render('account/settings', [
+            'name' => $user['nom'],
+            'role' => Auth::role(),
+            'values' => $values,
+            'flash' => $flash,
+            'csrf' => Auth::csrfToken(),
+        ]);
+    }
+
+    public static function updateProfile(): void
+    {
+        Auth::requireRole();
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+            return;
+        }
+
+        $userId = (int)$_SESSION['user_id'];
+        // Liste blanche stricte : les données de rôle reçues, si présentes, sont ignorées.
+        $name = trim((string)($_POST['nom'] ?? ''));
+        $email = trim((string)($_POST['email'] ?? ''));
+        $errors = ['nom' => '', 'email' => ''];
+
+        if (mb_strlen($name) < 2 || mb_strlen($name) > 100) {
+            $errors['nom'] = 'Le nom doit contenir entre 2 et 100 caractères.';
+        }
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+            $errors['email'] = 'Saisissez une adresse e-mail valide.';
+        } elseif (self::repo()->emailExistsForAnotherUser($email, $userId)) {
+            $errors['email'] = 'Cette adresse e-mail est déjà utilisée.';
+        }
+
+        if ($errors['nom'] !== '' || $errors['email'] !== '') {
+            $_SESSION['settings_flash'] = [
+                'type' => 'danger',
+                'message' => 'Vérifiez les informations du profil.',
+                'errors' => $errors,
+                'profile_values' => ['nom' => $name, 'email' => $email],
+                'section' => 'profile',
+            ];
+            Flight::redirect('/parametres');
+            return;
+        }
+
+        try {
+            self::repo()->updateProfile($userId, $name, $email);
+        } catch (PDOException $error) {
+            $_SESSION['settings_flash'] = [
+                'type' => 'danger',
+                'message' => 'Cette adresse e-mail est déjà utilisée.',
+                'profile_values' => ['nom' => $name, 'email' => $email],
+                'section' => 'profile',
+            ];
+            Flight::redirect('/parametres');
+            return;
+        }
+
+        $_SESSION['user_name'] = $name;
+        Audit::log('modification_profil', 'user', $userId, 'Nom ou adresse e-mail modifié.');
+        $_SESSION['settings_flash'] = [
+            'type' => 'success',
+            'message' => 'Votre nom et votre adresse e-mail ont été mis à jour.',
+            'section' => 'profile',
+        ];
+        Flight::redirect('/parametres');
+    }
+
+    public static function changeOwnPassword(): void
+    {
+        Auth::requireRole();
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+            return;
+        }
+
+        $userId = (int)$_SESSION['user_id'];
+        $currentPassword = (string)($_POST['current_password'] ?? '');
+        $newPassword = (string)($_POST['new_password'] ?? '');
+        $confirmation = (string)($_POST['confirm_password'] ?? '');
+        $minimum = (int)(Flight::get('config')['auth']['password_min'] ?? 8);
+        $errors = ['current_password' => '', 'new_password' => '', 'confirm_password' => ''];
+        $user = self::repo()->getUserById($userId);
+
+        if (!$user || $currentPassword === '' || !password_verify($currentPassword, $user['password_hash'])) {
+            $errors['current_password'] = 'Le mot de passe actuel est incorrect.';
+        }
+        if (mb_strlen($newPassword) < $minimum) {
+            $errors['new_password'] = "Le nouveau mot de passe doit contenir au moins $minimum caractères.";
+        }
+        if ($confirmation === '' || $newPassword !== $confirmation) {
+            $errors['confirm_password'] = 'Les nouveaux mots de passe ne correspondent pas.';
+        }
+
+        if ($errors['current_password'] !== '' || $errors['new_password'] !== '' || $errors['confirm_password'] !== '') {
+            $_SESSION['settings_flash'] = [
+                'type' => 'danger',
+                'message' => 'Le mot de passe n’a pas été modifié. Vérifiez les champs.',
+                'errors' => $errors,
+                'section' => 'password',
+            ];
+            Flight::redirect('/parametres');
+            return;
+        }
+
+        self::repo()->updateOwnPassword($userId, password_hash($newPassword, PASSWORD_DEFAULT));
+        Audit::log('modification_mot_de_passe', 'user', $userId, 'Mot de passe modifié depuis les paramètres.');
+        $_SESSION['settings_flash'] = [
+            'type' => 'success',
+            'message' => 'Votre mot de passe a été modifié.',
+            'section' => 'password',
+        ];
+        Flight::redirect('/parametres');
+    }
+
     // ---------------- Consultation des trajets et réservations ----------------
 
     public static function trips()

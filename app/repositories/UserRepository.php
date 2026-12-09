@@ -15,6 +15,31 @@ class UserRepository
         return (bool)$st->fetchColumn();
     }
 
+    public function emailExistsForAnotherUser(string $email, int $userId): bool
+    {
+        $st = $this->pdo->prepare('SELECT 1 FROM users WHERE email = ? AND id <> ? LIMIT 1');
+        $st->execute([$email, $userId]);
+        return (bool)$st->fetchColumn();
+    }
+
+    public function updateProfile(int $userId, string $name, string $email): void
+    {
+        // Profil volontairement limité à ces colonnes : le rôle n'est jamais modifiable ici.
+        $st = $this->pdo->prepare(
+            "UPDATE users SET nom = ?, email = ?, updated_at = datetime('now') WHERE id = ?"
+        );
+        $st->execute([$name, $email, $userId]);
+    }
+
+    public function updateOwnPassword(int $userId, string $passwordHash): void
+    {
+        $st = $this->pdo->prepare(
+            "UPDATE users SET password_hash = ?, failed_attempts = 0, locked_until = NULL,
+             updated_at = datetime('now') WHERE id = ?"
+        );
+        $st->execute([$passwordHash, $userId]);
+    }
+
     public function getUserByEmail($email)
     {
         $st = $this->pdo->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');

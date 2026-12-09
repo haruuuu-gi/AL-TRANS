@@ -17,6 +17,7 @@
       <span><span class="al-brand-name">AL <span>TRANS</span></span><span class="al-brand-caption">TRANSPORT &amp; LOGISTIQUE</span></span>
     </a>
     <div class="topbar-actions">
+      <a class="al-btn-quiet" href="/parametres">Paramètres</a>
       <div class="user-chip"><span class="user-avatar" aria-hidden="true"><?= $h($initial) ?></span><span class="user-name"><?= $h($name) ?></span></div>
       <form method="post" action="/logout" class="m-0">
         <input type="hidden" name="csrf" value="<?= $h($csrf) ?>">

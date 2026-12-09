@@ -28,6 +28,7 @@ $formatDate = static function ($value) {
     <nav class="topbar-actions" aria-label="Navigation principale">
       <a class="public-nav-link" href="/dashboard">Mon espace</a>
       <?php if ($signedIn): ?>
+        <a class="public-nav-link" href="/parametres">Paramètres</a>
         <a class="public-nav-link" href="/dashboard">Mon espace · <?= $h($name) ?></a>
       <?php else: ?>
         <a class="al-btn-quiet" href="/login">Connexion</a>

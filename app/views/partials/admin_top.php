@@ -52,6 +52,7 @@ if ($currentPath === '/admin') {
     </a>
     <div class="topbar-actions">
       <a class="al-btn-quiet" href="/">Voir le site</a>
+      <a class="al-btn-quiet" href="/parametres">Paramètres</a>
       <div class="user-chip"><span class="user-name"><?= $h($_SESSION['user_name'] ?? '') ?></span></div>
       <form method="post" action="/logout" class="m-0">
         <input type="hidden" name="csrf" value="<?= $h(Auth::csrfToken()) ?>">

@@ -19,6 +19,7 @@
       <a class="public-nav-link" href="#trajets">Nos trajets</a>
       <a class="public-nav-link" href="#tarifs">Tarifs</a>
       <?php if (!empty($signedIn)): ?>
+        <a class="public-nav-link" href="/parametres">Paramètres</a>
         <a class="al-btn-dark" href="/dashboard">Mon espace</a>
       <?php else: ?>
         <a class="al-btn-quiet" href="/login">Connexion</a>
