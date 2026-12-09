@@ -37,7 +37,10 @@ Ensuite, connectez-vous et ouvrez `/admin` pour créer/désactiver les comptes e
 | Méthode | Adresse | Rôle |
 |---|---|---|
 | GET | `/` | accueil public, trajets et tarifs consultables sans compte |
-| GET | `/trajets`, `/tarifs` | raccourcis vers les sections publiques de l’accueil |
+| GET | `/trajets` | raccourci vers la section trajets de l’accueil public |
+| GET | `/utilisateur/trajets` | utilisateur connecté : consulter les trajets, filtrer par destination et voir les places disponibles |
+| POST | `/utilisateur/reservations` | utilisateur : sélectionner des places et confirmer une réservation, jeton CSRF obligatoire |
+| GET | `/tarifs` | raccourci vers la section tarifs de l’accueil |
 | GET, POST | `/register` | visiteur : inscription (rôle `utilisateur` forcé côté serveur) |
 | GET, POST | `/login` | visiteur : connexion |
 | POST | `/logout` | connecté : déconnexion |
@@ -54,8 +57,11 @@ l’utilisateur et le gestionnaire peuvent gérer leurs propres commandes, le ge
 des opérations (commandes globales, affectations, ressources, rapports et facturation), et l’administrateur
 gère les comptes et les rôles. L’administrateur n’a pas les droits de
 commande/gestionnaire. Les contrôles sont faits côté serveur. Les tarifs sont enregistrés dans SQLite,
-modifiés depuis `/gestionnaire/tarifs` et affichés sur l’accueil lorsqu’ils sont actifs. Les autres
-écrans métier (audit et paramètres système) restent à développer avant d’être accessibles.
+modifiés depuis `/gestionnaire/tarifs` et affichés sur l’accueil lorsqu’ils sont actifs. Les trajets
+affichés sur `/utilisateur/trajets` sont ceux programmés dans la base avec un véhicule et un chauffeur actifs.
+L’utilisateur connecté peut choisir plusieurs places ; le tarif est recalculé côté serveur et les sièges
+sont réservés dans une transaction. La planification des trajets, l’audit et les paramètres système
+restent à développer.
 
 ## Structure
 - `app/config/` : configuration, session, services, routes
@@ -64,6 +70,8 @@ modifiés depuis `/gestionnaire/tarifs` et affichés sur l’accueil lorsqu’il
 - `app/services/Validator.php` : règles de validation (une seule source de vérité, serveur)
 - `app/repositories/UserRepository.php` : requêtes SQL préparées
 - `app/repositories/FareRepository.php` : lecture et modification des tarifs SQLite
+- `app/repositories/TripRepository.php` : consultation des départs, places libres et réservations
+- `app/views/trips/index.php` : recherche publique des trajets et interface de sélection des sièges
 - `app/views/manager/fares.php` : interface de gestion des tarifs réservée au gestionnaire
 - `app/model/Modelconnection.php` : connexion PDO SQLite
 - `database/migrations/` : une migration SQL versionnée par fichier

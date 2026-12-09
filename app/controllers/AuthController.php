@@ -367,6 +367,81 @@ class AuthController
         ]);
     }
 
+    // ---------------- Consultation des trajets et réservations ----------------
+
+    public static function trips()
+    {
+        Auth::requireRole(['utilisateur']);
+        $repository = new TripRepository(Flight::db());
+        $destinationId = filter_var($_GET['destination'] ?? null, FILTER_VALIDATE_INT);
+        if ($destinationId === false || $destinationId < 1) {
+            $destinationId = null;
+        }
+
+        $flash = $_SESSION['reservation_flash'] ?? null;
+        unset($_SESSION['reservation_flash']);
+        Flight::render('trips/index', [
+            'destinations' => $repository->getDestinations(),
+            'trips' => $repository->getTrips($destinationId),
+            'destinationId' => $destinationId,
+            'signedIn' => Auth::check(),
+            'canReserve' => Auth::can('order.create'),
+            'name' => $_SESSION['user_name'] ?? '',
+            'csrf' => Auth::csrfToken(),
+            'flash' => $flash,
+        ]);
+    }
+
+    public static function createReservation()
+    {
+        Auth::requireRole(['utilisateur']);
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+            return;
+        }
+
+        $tripId = filter_var($_POST['trip_id'] ?? null, FILTER_VALIDATE_INT);
+        $seats = $_POST['seats'] ?? [];
+        $phone = trim((string)($_POST['passenger_phone'] ?? ''));
+        if (!$tripId || !is_array($seats) || count($seats) < 1 || count($seats) > 60 || strlen($phone) > 30) {
+            $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'Choisissez au moins une place valide.'];
+            Flight::redirect('/trajets');
+            return;
+        }
+
+        $seatNumbers = [];
+        foreach ($seats as $seat) {
+            $number = filter_var($seat, FILTER_VALIDATE_INT);
+            if ($number === false || $number < 1) {
+                $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'La sélection des places est invalide.'];
+                Flight::redirect('/trajets');
+                return;
+            }
+            $seatNumbers[] = $number;
+        }
+        $seatNumbers = array_values(array_unique($seatNumbers));
+
+        try {
+            $reference = (new TripRepository(Flight::db()))->createReservation(
+                (int)$_SESSION['user_id'],
+                (int)$tripId,
+                $seatNumbers,
+                (string)$_SESSION['user_name'],
+                $phone
+            );
+            $_SESSION['reservation_flash'] = [
+                'type' => 'success',
+                'message' => 'Réservation confirmée ! Référence : ' . $reference,
+            ];
+        } catch (DomainException $e) {
+            $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => $e->getMessage()];
+        } catch (PDOException $e) {
+            $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'Une place vient peut-être d’être réservée. Actualisez les trajets et choisissez à nouveau.'];
+        }
+
+        Flight::redirect('/trajets');
+    }
+
     // Exemple de page réservée à un rôle (sert à la démo « action interdite »)
     public static function adminOnly()
     {

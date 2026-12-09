@@ -59,7 +59,8 @@
           <div><h2>Mes commandes</h2><p>Vous pouvez saisir une course et consulter ou modifier vos propres commandes.</p></div>
           <span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 7h12v11H3zM15 11h4l3 3v4h-7zM7 18a2 2 0 1 0 4 0m6 0a2 2 0 1 0 4 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         </div>
-        <p class="panel-copy" style="margin-top:16px">Les écrans de commande seront disponibles dans une prochaine étape du projet.</p>
+        <p class="panel-copy" style="margin-top:16px">Recherchez un trajet, choisissez vos places et confirmez votre réservation.</p>
+        <p style="margin:18px 0 0"><a class="al-btn-dark" href="/utilisateur/trajets">Réserver un trajet</a></p>
       </section>
     <?php endif; ?>
     <?php if (!empty($canManageOperations)): ?>

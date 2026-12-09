@@ -11,6 +11,8 @@ Flight::route('GET /', function () {
 Flight::route('GET /trajets', function () {
     Flight::redirect('/#trajets');
 });
+Flight::route('GET /utilisateur/trajets', 'AuthController::trips');
+Flight::route('POST /utilisateur/reservations', 'AuthController::createReservation');
 Flight::route('GET /tarifs', function () {
     Flight::redirect('/#tarifs');
 });
