@@ -109,6 +109,151 @@ class TripRepository
         return $row ?: null;
     }
 
+    public function getDestinations(): array
+    {
+        return $this->pdo->query(
+            "SELECT DISTINCT c.id, c.name
+             FROM cities c
+             JOIN routes r ON r.destination_city_id = c.id
+             JOIN trips t ON t.route_id = r.id
+             JOIN vehicles v ON v.id = t.vehicle_id
+             WHERE c.deleted_at IS NULL AND c.is_active = 1
+               AND r.deleted_at IS NULL AND r.is_active = 1
+               AND t.deleted_at IS NULL AND t.status = 'programme'
+               AND t.departure_at >= datetime('now')
+               AND v.deleted_at IS NULL AND v.status = 'actif'
+             ORDER BY c.name COLLATE NOCASE"
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getTrips(?int $destinationId = null): array
+    {
+        $sql = "SELECT t.id, t.departure_at, t.price_ariary,
+                       origin.name AS origin,
+                       destination.name AS destination,
+                       v.model AS vehicle_model,
+                       v.category AS vehicle_category,
+                       v.seats AS seat_capacity,
+                       r.distance_km, r.duration_minutes
+                FROM trips t
+                JOIN routes r ON r.id = t.route_id
+                JOIN cities origin ON origin.id = r.origin_city_id
+                JOIN cities destination ON destination.id = r.destination_city_id
+                JOIN vehicles v ON v.id = t.vehicle_id
+                JOIN drivers dr ON dr.id = t.driver_id
+                WHERE t.deleted_at IS NULL AND t.status = 'programme'
+                  AND t.departure_at >= datetime('now')
+                  AND r.deleted_at IS NULL AND r.is_active = 1
+                  AND origin.deleted_at IS NULL AND origin.is_active = 1
+                  AND destination.deleted_at IS NULL AND destination.is_active = 1
+                  AND v.deleted_at IS NULL AND v.status = 'actif'
+                  AND dr.deleted_at IS NULL AND dr.status = 'actif'";
+        $params = [];
+
+        if ($destinationId !== null) {
+            $sql .= ' AND destination.id = ?';
+            $params[] = $destinationId;
+        }
+
+        $sql .= ' ORDER BY t.departure_at ASC, t.id ASC';
+        $st = $this->pdo->prepare($sql);
+        $st->execute($params);
+        $trips = $st->fetchAll(PDO::FETCH_ASSOC);
+
+        if (!$trips) {
+            return [];
+        }
+
+        $seatQuery = $this->pdo->prepare(
+            'SELECT seat_number FROM reservation_seats WHERE trip_id = ? ORDER BY seat_number'
+        );
+        foreach ($trips as &$trip) {
+            $seatQuery->execute([(int)$trip['id']]);
+            $trip['booked_seats'] = array_map('intval', $seatQuery->fetchAll(PDO::FETCH_COLUMN));
+            $trip['available_seats'] = max(0, (int)$trip['seat_capacity'] - count($trip['booked_seats']));
+        }
+        unset($trip);
+
+        return $trips;
+    }
+
+    public function createReservation(
+        int $userId,
+        int $tripId,
+        array $seatNumbers,
+        string $passengerName,
+        string $passengerPhone
+    ): string {
+        $seatNumbers = array_values(array_unique(array_map('intval', $seatNumbers)));
+        if ($userId < 1 || $tripId < 1 || !$seatNumbers || count($seatNumbers) > 60) {
+            throw new DomainException('La sélection des places est invalide.');
+        }
+
+        sort($seatNumbers, SORT_NUMERIC);
+        $this->pdo->beginTransaction();
+
+        try {
+            $tripQuery = $this->pdo->prepare(
+                "SELECT t.price_ariary, v.seats
+                 FROM trips t
+                 JOIN vehicles v ON v.id = t.vehicle_id
+                 WHERE t.id = ? AND t.deleted_at IS NULL
+                   AND t.status = 'programme' AND t.departure_at >= datetime('now')
+                   AND v.deleted_at IS NULL AND v.status = 'actif'"
+            );
+            $tripQuery->execute([$tripId]);
+            $trip = $tripQuery->fetch(PDO::FETCH_ASSOC);
+            if (!$trip) {
+                throw new DomainException('Ce trajet n’est plus disponible.');
+            }
+
+            $seatCheck = $this->pdo->prepare(
+                'SELECT 1 FROM reservation_seats WHERE trip_id = ? AND seat_number = ? LIMIT 1'
+            );
+            foreach ($seatNumbers as $seatNumber) {
+                if ($seatNumber < 1 || $seatNumber > (int)$trip['seats']) {
+                    throw new DomainException('La sélection des places est invalide.');
+                }
+                $seatCheck->execute([$tripId, $seatNumber]);
+                if ($seatCheck->fetchColumn()) {
+                    throw new DomainException('Une des places choisies vient d’être réservée. Actualisez les trajets.');
+                }
+            }
+
+            $reference = 'AL-' . strtoupper(bin2hex(random_bytes(5)));
+            $total = (int)$trip['price_ariary'] * count($seatNumbers);
+            $reservation = $this->pdo->prepare(
+                "INSERT INTO reservations (reference, user_id, trip_id, total_ariary)
+                 VALUES (?, ?, ?, ?)"
+            );
+            $reservation->execute([$reference, $userId, $tripId, $total]);
+            $reservationId = (int)$this->pdo->lastInsertId();
+
+            $seatInsert = $this->pdo->prepare(
+                'INSERT INTO reservation_seats
+                    (reservation_id, trip_id, seat_number, passenger_name, passenger_phone)
+                 VALUES (?, ?, ?, ?, ?)'
+            );
+            foreach ($seatNumbers as $seatNumber) {
+                $seatInsert->execute([
+                    $reservationId,
+                    $tripId,
+                    $seatNumber,
+                    $passengerName,
+                    $passengerPhone !== '' ? $passengerPhone : null,
+                ]);
+            }
+
+            $this->pdo->commit();
+            return $reference;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     public function routes(): array
     {
         return $this->pdo->query(

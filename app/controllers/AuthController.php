@@ -405,7 +405,7 @@ class AuthController
         $phone = trim((string)($_POST['passenger_phone'] ?? ''));
         if (!$tripId || !is_array($seats) || count($seats) < 1 || count($seats) > 60 || strlen($phone) > 30) {
             $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'Choisissez au moins une place valide.'];
-            Flight::redirect('/trajets');
+            Flight::redirect('/utilisateur/trajets');
             return;
         }
 
@@ -414,7 +414,7 @@ class AuthController
             $number = filter_var($seat, FILTER_VALIDATE_INT);
             if ($number === false || $number < 1) {
                 $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'La sélection des places est invalide.'];
-                Flight::redirect('/trajets');
+                Flight::redirect('/utilisateur/trajets');
                 return;
             }
             $seatNumbers[] = $number;
@@ -439,7 +439,7 @@ class AuthController
             $_SESSION['reservation_flash'] = ['type' => 'danger', 'message' => 'Une place vient peut-être d’être réservée. Actualisez les trajets et choisissez à nouveau.'];
         }
 
-        Flight::redirect('/trajets');
+        Flight::redirect('/utilisateur/trajets');
     }
 
     // Exemple de page réservée à un rôle (sert à la démo « action interdite »)

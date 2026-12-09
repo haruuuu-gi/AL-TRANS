@@ -16,6 +16,23 @@ $menu = [
 ];
 $menu = array_values(array_filter($menu, fn($item) => Auth::can($item['perm'])));
 $brandUrl = Auth::can('admin.access') ? '/admin' : '/admin/dashboard';
+$currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$backUrl = $brandUrl;
+if ($currentPath === '/admin') {
+  $backUrl = '/';
+} elseif ($currentPath === '/admin/dashboard') {
+  $backUrl = '/';
+} elseif (preg_match('#^/admin/lignes/(?:nouvelle|[0-9]+/modifier)$#', $currentPath)) {
+  $backUrl = '/admin/lignes';
+} elseif (preg_match('#^/admin/chauffeurs/(?:nouveau|[0-9]+(?:/modifier)?)$#', $currentPath)) {
+  $backUrl = '/admin/chauffeurs';
+} elseif (preg_match('#^/admin/voyages/(?:nouveau|[0-9]+(?:/modifier)?)$#', $currentPath)) {
+  $backUrl = '/admin/voyages';
+} elseif (preg_match('#^/admin/reservations/[0-9]+$#', $currentPath)) {
+  $backUrl = '/admin/reservations';
+} elseif (preg_match('#^/admin/paiements/[0-9]+$#', $currentPath)) {
+  $backUrl = '/admin/paiements';
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -59,3 +76,4 @@ $brandUrl = Auth::can('admin.access') ? '/admin' : '/admin/dashboard';
     </ul>
   </aside>
   <main class="admin-main">
+    <?php include __DIR__ . '/back_button.php'; ?>

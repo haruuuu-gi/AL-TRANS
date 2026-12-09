@@ -28,6 +28,7 @@
   </div>
 </header>
 <main class="al-content">
+  <?php $backUrl = '/#trajets'; include __DIR__ . '/partials/back_button.php'; ?>
   <section class="dashboard-hero public-hero" aria-labelledby="home-title">
     <div class="dashboard-hero-content">
       <div class="al-kicker">AL TRANS · Transport &amp; logistique</div>

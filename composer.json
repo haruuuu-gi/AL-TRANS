@@ -1,6 +1,6 @@
 {
   "require": {
-    "flightphp/flight": "^3.0"
+    "mikecao/flight": "^3.0"
   },
   "autoload": {
     "classmap": [

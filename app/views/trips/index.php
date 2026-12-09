@@ -37,6 +37,7 @@ $formatDate = static function ($value) {
   </div>
 </header>
 <main class="al-content">
+  <?php $backUrl = $signedIn ? '/dashboard' : '/'; include __DIR__ . '/../partials/back_button.php'; ?>
   <section class="dashboard-hero trips-hero" aria-labelledby="trips-title">
     <div class="dashboard-hero-content">
       <div class="al-kicker">Horaires · destinations · places</div>
@@ -87,16 +88,19 @@ $formatDate = static function ($value) {
                 <input type="hidden" name="csrf" value="<?= $h($csrf) ?>">
                 <input type="hidden" name="trip_id" value="<?= (int)$trip['id'] ?>">
                 <fieldset class="trip-seat-fieldset">
-                  <legend>Choisissez vos places</legend>
-                  <div class="seat-grid">
-                    <?php for ($seat = 1; $seat <= (int)$trip['seat_capacity']; $seat++): $isBooked = in_array($seat, $trip['booked_seats'], true); ?>
-                      <label class="seat-option <?= $isBooked ? 'is-booked' : '' ?>">
-                        <input type="checkbox" name="seats[]" value="<?= $seat ?>" <?= $isBooked ? 'disabled' : '' ?> aria-label="Place <?= $seat ?>">
-                        <span><?= $seat ?></span>
-                      </label>
-                    <?php endfor; ?>
+                  <legend>Choisissez vos places dans le véhicule</legend>
+                  <div class="vehicle-cabin" aria-label="Plan des places, avant du véhicule en haut">
+                    <div class="vehicle-front"><span>AVANT DU VÉHICULE</span><span class="driver-seat" aria-label="Conducteur">Conducteur</span></div>
+                    <div class="seat-grid">
+                      <?php for ($seat = 1; $seat <= (int)$trip['seat_capacity']; $seat++): $isBooked = in_array($seat, $trip['booked_seats'], true); $seatPosition = (($seat - 1) % 3) + 1; ?>
+                        <label class="seat-option seat-position-<?= $seatPosition ?> <?= $isBooked ? 'is-booked' : '' ?>">
+                          <input type="checkbox" name="seats[]" value="<?= $seat ?>" <?= $isBooked ? 'disabled' : '' ?> aria-label="Place <?= $seat ?><?= $isBooked ? ', déjà réservée' : ', disponible' ?>">
+                          <span class="seat-chair" aria-hidden="true"><span class="seat-number"><?= $seat ?></span></span>
+                        </label>
+                      <?php endfor; ?>
+                    </div>
                   </div>
-                  <div class="seat-legend"><span><i class="seat-legend-free"></i>Disponible</span><span><i class="seat-legend-booked"></i>Réservée</span></div>
+                  <div class="seat-legend"><span><i class="seat-legend-free"></i>Disponible</span><span><i class="seat-legend-selected"></i>Votre sélection</span><span><i class="seat-legend-booked"></i>Réservée</span></div>
                 </fieldset>
                 <div class="trip-confirm-row">
                   <label class="trip-phone-label" for="phone-<?= (int)$trip['id'] ?>">Téléphone (facultatif)

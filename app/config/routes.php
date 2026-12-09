@@ -11,6 +11,9 @@ Flight::route('GET /', function () {
 Flight::route('GET /trajets', function () {
     Flight::redirect('/#trajets');
 });
+Flight::route('GET /utilisateur/trajet', function () {
+    Flight::redirect('/utilisateur/trajets');
+});
 Flight::route('GET /utilisateur/trajets', 'AuthController::trips');
 Flight::route('POST /utilisateur/reservations', 'AuthController::createReservation');
 Flight::route('GET /tarifs', function () {
@@ -161,5 +164,6 @@ Flight::map('notFound', function () {
     echo '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Page introuvable</title>'
        . '<link rel="stylesheet" href="/css/bootstrap.min.css"></head><body class="bg-light">'
        . '<div class="container mt-5 text-center"><h1>404</h1><p>Cette page n\'existe pas.</p>'
+         . '<a class="btn btn-outline-secondary me-2" href="/" onclick="if (document.referrer && history.length > 1 && new URL(document.referrer).origin === location.origin) { history.back(); return false; }">← Retour</a>'
        . '<a class="btn btn-primary" href="/">Retour à l\'accueil</a></div></body></html>';
 });

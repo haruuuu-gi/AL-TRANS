@@ -29,6 +29,7 @@
       <span class="al-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path class="mark-main" d="M5 24 11.4 5h4L9 24H5Z"/><path class="mark-main" d="M12.5 24 18.9 5h3.8l-6.3 19h-3.9Z"/><path class="mark-accent" d="m21.1 24 2.2-6.7h3.8L25 24h-3.9Z"/></svg></span>
       <span><span class="al-brand-name">AL <span>TRANS</span></span><span class="al-brand-caption">TRANSPORT &amp; LOGISTIQUE</span></span>
     </a>
+    <?php $backUrl = '/forgot-password'; include __DIR__ . '/../partials/back_button.php'; ?>
     <section class="auth-card" aria-labelledby="page-title">
       <div class="al-kicker">Sécurité du compte</div>
       <h2 id="page-title">Nouveau mot de passe.</h2>

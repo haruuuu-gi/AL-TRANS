@@ -26,6 +26,7 @@
   </div>
 </header>
 <main class="al-content">
+  <?php $backUrl = '/'; include __DIR__ . '/../partials/back_button.php'; ?>
   <section class="dashboard-hero" aria-labelledby="dashboard-title">
     <div class="dashboard-hero-content">
       <div class="al-kicker">Votre espace de suivi</div>
