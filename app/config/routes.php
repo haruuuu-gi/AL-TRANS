@@ -161,6 +161,13 @@ Flight::route(
     'GET /admin/activites',
     ['ActivityController', 'index']
 );
+
+// Vérification et renvoi de l'e-mail
+Flight::route('GET /verify-email', 'AuthController::verifyEmail');
+Flight::route('POST /renvoyer-verification', 'AuthController::resendEmailVerificationPublic');
+Flight::route('POST /parametres/email-renvoyer', 'AuthController::resendEmailVerification');
+
+
 // Adresse inexistante
 Flight::map('notFound', function () {
     Flight::response()->status(404);

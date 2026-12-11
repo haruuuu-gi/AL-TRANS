@@ -22,13 +22,13 @@ class UserRepository
         return (bool)$st->fetchColumn();
     }
 
-    public function updateProfile(int $userId, string $name, string $email): void
+    public function updateProfile(int $userId, string $name): void
     {
-        // Profil volontairement limité à ces colonnes : le rôle n'est jamais modifiable ici.
+        // Seul le nom est modifié directement. Une nouvelle adresse reste en attente de vérification.
         $st = $this->pdo->prepare(
-            "UPDATE users SET nom = ?, email = ?, updated_at = datetime('now') WHERE id = ?"
+            "UPDATE users SET nom = ?, updated_at = datetime('now') WHERE id = ?"
         );
-        $st->execute([$name, $email, $userId]);
+        $st->execute([$name, $userId]);
     }
 
     public function updateOwnPassword(int $userId, string $passwordHash): void
@@ -65,7 +65,8 @@ class UserRepository
     public function createWithRole(string $nom, string $email, string $hash, string $role): int
     {
         $st = $this->pdo->prepare(
-            'INSERT INTO users (nom, email, password_hash, role) VALUES (?, ?, ?, ?)'
+            "INSERT INTO users (nom, email, password_hash, role, email_verified_at)
+             VALUES (?, ?, ?, ?, datetime('now'))"
         );
         $st->execute([$nom, $email, $hash, $role]);
         return (int)$this->pdo->lastInsertId();
@@ -262,5 +263,92 @@ class UserRepository
         $st = $this->pdo->prepare("SELECT datetime('now') < ?");
         $st->execute([$user['locked_until']]);
         return (bool)$st->fetchColumn();
+    }
+
+    public function createEmailVerification(int $userId, string $email, string $tokenHash, string $expiresAt): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $delete = $this->pdo->prepare('DELETE FROM email_verifications WHERE user_id = ? AND used_at IS NULL');
+            $delete->execute([$userId]);
+
+            $insert = $this->pdo->prepare(
+                'INSERT INTO email_verifications (user_id, email, token_hash, expires_at) VALUES (?, ?, ?, ?)'
+            );
+            $insert->execute([$userId, $email, $tokenHash, $expiresAt]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function isEmailVerificationTokenValid(string $tokenHash): bool
+    {
+        $st = $this->pdo->prepare(
+            'SELECT 1 FROM email_verifications
+             WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime("now") LIMIT 1'
+        );
+        $st->execute([$tokenHash]);
+        return (bool)$st->fetchColumn();
+    }
+
+    public function verifyEmailByToken(string $tokenHash): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $find = $this->pdo->prepare(
+                'SELECT user_id, email FROM email_verifications
+                 WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime("now") LIMIT 1'
+            );
+            $find->execute([$tokenHash]);
+            $request = $find->fetch();
+            if (!$request) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $userId = (int)$request['user_id'];
+            $email = (string)$request['email'];
+
+            $check = $this->pdo->prepare('SELECT 1 FROM users WHERE email = ? AND id <> ? LIMIT 1');
+            $check->execute([$email, $userId]);
+            if ($check->fetchColumn()) {
+                $this->pdo->rollback();
+                return false;
+            }
+
+            $update = $this->pdo->prepare(
+                'UPDATE users SET email = ?, email_verified_at = datetime("now"), updated_at = datetime("now") WHERE id = ?'
+            );
+            $update->execute([$email, $userId]);
+
+            $consume = $this->pdo->prepare(
+                'UPDATE email_verifications SET used_at = datetime("now") WHERE user_id = ? AND used_at IS NULL'
+            );
+            $consume->execute([$userId]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getUnverifiedEmailVerification(int $userId): ?array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT email, expires_at, created_at FROM email_verifications
+             WHERE user_id = ? AND used_at IS NULL AND expires_at > datetime("now")
+             ORDER BY id DESC LIMIT 1'
+        );
+        $st->execute([$userId]);
+        $row = $st->fetch();
+        return $row ?: null;
     }
 }

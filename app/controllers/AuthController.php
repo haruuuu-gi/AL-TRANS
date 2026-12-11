@@ -56,7 +56,8 @@ class AuthController
         $v = $result['values'];
         $hash = password_hash((string)$_POST['password'], PASSWORD_DEFAULT);
         try {
-            $repo->create($v['nom'], $v['email'], $hash);
+            $userId = $repo->create($v['nom'], $v['email'], $hash);
+            self::createAndSendEmailVerification($userId, $v['email']);
         } catch (PDOException $e) {
             // Double envoi : l'email vient d'être pris entre la validation et l'insertion
             $result['errors']['email'] = 'Cet email est déjà utilisé.';
@@ -67,7 +68,7 @@ class AuthController
             return;
         }
 
-        $_SESSION['flash'] = 'Inscription réussie. Vous pouvez vous connecter.';
+        $_SESSION['flash'] = 'Inscription réussie. Consultez votre e-mail pour vérifier votre adresse avant de vous connecter.';
         Flight::redirect('/login');
     }
 
@@ -151,6 +152,11 @@ class AuthController
 
         if ((int)$user['actif'] !== 1) {
             self::loginError($result['values'], "Ce compte est désactivé. Contactez l'administrateur.");
+            return;
+        }
+
+        if (empty($user['email_verified_at'])) {
+            self::loginError($result['values'], 'Votre adresse e-mail doit être vérifiée avant connexion. Consultez votre boîte e-mail.');
             return;
         }
 
@@ -384,11 +390,13 @@ class AuthController
             'email' => $user['email'],
         ];
 
+        $pendingEmailVerification = self::repo()->getUnverifiedEmailVerification((int)$user['id']);
         Flight::render('account/settings', [
             'name' => $user['nom'],
             'role' => Auth::role(),
             'values' => $values,
             'flash' => $flash,
+            'pendingEmailVerification' => $pendingEmailVerification,
             'csrf' => Auth::csrfToken(),
         ]);
     }
@@ -429,7 +437,27 @@ class AuthController
         }
 
         try {
-            self::repo()->updateProfile($userId, $name, $email);
+            $user = self::repo()->getUserById($userId);
+            self::repo()->updateProfile($userId, $name);
+
+            if ($user && strcasecmp((string)$user['email'], $email) !== 0) {
+                self::createAndSendEmailVerification($userId, $email);
+                $_SESSION['user_name'] = $name;
+                Audit::log('demande_verification_email', 'user', $userId, 'Nouvelle adresse e-mail en attente de vérification.');
+                $_SESSION['settings_flash'] = [
+                    'type' => 'success',
+                    'message' => 'Le nom a été mis à jour. Vérifiez la nouvelle adresse e-mail ' . $email . ' avant son activation.',
+                    'section' => 'profile',
+                ];
+            } else {
+                $_SESSION['user_name'] = $name;
+                Audit::log('modification_profil', 'user', $userId, 'Profil modifié ; nouvelle adresse e-mail éventuellement en attente.');
+                $_SESSION['settings_flash'] = [
+                    'type' => 'success',
+                    'message' => 'Votre profil a été enregistré. Toute nouvelle adresse e-mail nécessite une vérification.',
+                    'section' => 'profile',
+                ];
+            }
         } catch (PDOException $error) {
             $_SESSION['settings_flash'] = [
                 'type' => 'danger',
@@ -682,5 +710,109 @@ class AuthController
         }
         Audit::log($active ? 'activation' : 'desactivation', 'user', (int)$id);
         self::redirectToAdmin($active ? 'Le compte a été activé.' : 'Le compte a été désactivé.');
+    }
+
+    // ---------------- Vérification de l'adresse e-mail ----------------
+
+    private static function emailVerificationUrl($token): string
+    {
+        $mailConfig = Flight::get('config')['mail'] ?? [];
+        $baseUrl = rtrim((string)($mailConfig['app_url'] ?? ''), '/');
+        if ($baseUrl === '') {
+            $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+            if (!preg_match('/\A[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\z/D', $host)) {
+                $host = 'localhost';
+            }
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $baseUrl = $scheme . '://' . $host;
+        }
+        return $baseUrl . '/verify-email?token=' . rawurlencode($token);
+    }
+
+    private static function createAndSendEmailVerification(int $userId, string $email): void
+    {
+        $token = bin2hex(random_bytes(32));
+        $expiresAt = gmdate('Y-m-d H:i:s', time() + 24 * 60 * 60);
+        self::repo()->createEmailVerification($userId, $email, hash('sha256', $token), $expiresAt);
+
+        $mailConfig = Flight::get('config')['mail'] ?? [];
+        $from = (string)($mailConfig['from'] ?? '');
+        $link = self::emailVerificationUrl($token);
+        $subject = 'Vérification de votre adresse e-mail AL TRANS';
+        $message = "Bonjour,\n\nVeuillez vérifier votre adresse e-mail AL TRANS avec ce lien :\n\n" . $link
+            . "\n\nCe lien expire dans 24 heures.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
+
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL) || !function_exists('mail')) {
+            error_log('Vérification e-mail AL TRANS (mode simulé) : ' . $link);
+            return;
+        }
+
+        $headers = "From: AL TRANS <" . $from . ">\r\n" .
+            "Content-Type: text/plain; charset=UTF-8\r\n" .
+            "X-Mailer: PHP/" . phpversion();
+        if (!mail($email, $subject, $message, $headers)) {
+            error_log('Vérification e-mail AL TRANS : l’envoi a échoué ; lien simulé : ' . $link);
+        }
+    }
+
+    public static function verifyEmail()
+    {
+        Auth::requireGuest();
+        $token = (string)($_GET['token'] ?? '');
+        $valid = preg_match('/\A[a-f0-9]{64}\z/i', $token) === 1
+            && self::repo()->verifyEmailByToken(hash('sha256', $token));
+
+        if ($valid) {
+            $_SESSION['flash'] = 'Votre adresse e-mail a été vérifiée. Vous pouvez maintenant vous connecter.';
+            Audit::log('verification_email', 'user', (int)($_SESSION['user_id'] ?? 0), 'Adresse e-mail vérifiée.');
+        } else {
+            $_SESSION['flash'] = 'Le lien de vérification est invalide, expiré ou déjà utilisé.';
+        }
+        Flight::redirect('/login');
+    }
+
+    public static function resendEmailVerification()
+    {
+        Auth::requireRole();
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+        }
+
+        $userId = (int)$_SESSION['user_id'];
+        $user = self::repo()->getUserById($userId);
+        if (!$user) {
+            Flight::redirect('/login');
+            return;
+        }
+
+        $pending = self::repo()->getUnverifiedEmailVerification($userId);
+        $email = $pending['email'] ?? $user['email'];
+        self::createAndSendEmailVerification($userId, $email);
+
+        $_SESSION['settings_flash'] = [
+            'type' => 'success',
+            'message' => 'Un nouveau lien de vérification a été envoyé à ' . $email . '.',
+            'section' => 'profile',
+        ];
+        Flight::redirect('/parametres');
+    }
+
+    public static function resendEmailVerificationPublic()
+    {
+        Auth::requireGuest();
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+        }
+
+        $email = trim((string)($_POST['email'] ?? ''));
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $user = self::repo()->getUserByEmail($email);
+            if ($user && empty($user['email_verified_at'])) {
+                self::createAndSendEmailVerification((int)$user['id'], $email);
+            }
+        }
+
+        $_SESSION['flash'] = 'Si cette adresse correspond à un compte non vérifié, un nouveau lien vient d’être envoyé.';
+        Flight::redirect('/login');
     }
 }
