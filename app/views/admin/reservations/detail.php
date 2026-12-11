@@ -93,15 +93,16 @@ include __DIR__ . '/../../partials/admin_top.php';
 
         <input type="hidden" name="csrf" value="<?= $h($csrf) ?>">
 
+        <?php if ($allowedStatuses): ?>
         <select name="status" class="form-control" style="max-width:250px">
 
-            <?php foreach ($labels as $key => $label): ?>
+            <?php foreach ($allowedStatuses as $key): ?>
 
                 <option
                     value="<?= $h($key) ?>"
-                    <?= $reservation['status'] === $key ? 'selected' : '' ?>>
+                    >
 
-                    <?= $h($label) ?>
+                    <?= $h($labels[$key] ?? $key) ?>
 
                 </option>
 
@@ -114,6 +115,42 @@ include __DIR__ . '/../../partials/admin_top.php';
         </button>
 
     </form>
+        <?php else: ?>
+            <p>Cette réservation ne peut plus changer de statut.</p>
+        <?php endif; ?>
+
+    <hr>
+
+    <h4>Historique des statuts</h4>
+
+    <?php if ($statusHistory): ?>
+        <ol class="list-group list-group-numbered">
+            <?php foreach ($statusHistory as $event): ?>
+                <?php
+                $newStatusLabel = $labels[$event['new_status']]
+                    ?? $event['new_status'];
+                $oldStatusLabel = $event['old_status'] === null
+                    ? null
+                    : ($labels[$event['old_status']] ?? $event['old_status']);
+                ?>
+                <li class="list-group-item">
+                    <strong>
+                        <?php if ($oldStatusLabel === null): ?>
+                            Création — <?= $h($newStatusLabel) ?>
+                        <?php else: ?>
+                            <?= $h($oldStatusLabel) ?> → <?= $h($newStatusLabel) ?>
+                        <?php endif; ?>
+                    </strong>
+                    <div class="text-muted small">
+                        <?= $h(date('d/m/Y à H:i', strtotime($event['changed_at']))) ?>
+                        · Par <?= $h($event['changed_by_name'] ?? 'Compte supprimé') ?>
+                    </div>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    <?php else: ?>
+        <p>Aucun historique de statut disponible.</p>
+    <?php endif; ?>
 
     <hr>
 

@@ -44,7 +44,9 @@ Flight::route('GET /admin', 'AdminController::home');
 Flight::route('GET /admin/comptes', 'AuthController::adminOnly');
 Flight::route('POST /admin/comptes/creer', 'AuthController::createManagedAccount');
 Flight::route('POST /admin/comptes/role', 'AuthController::changeAccountRole');
-Flight::route('POST /admin/comptes/statut', 'AuthController::toggleAccountStatus');
+Flight::route('POST /admin/comptes/decision', 'AuthController::decideAccountStatus');
+Flight::route('POST /admin/comptes/email-decision', 'AuthController::decideEmailChange');
+Flight::route('POST /admin/comptes/reinitialisation-decision', 'AuthController::decidePasswordResetRequest');
 
 Flight::route('GET /gestionnaire/tarifs', function () {
     Flight::redirect('/admin/lignes');
@@ -161,12 +163,6 @@ Flight::route(
     'GET /admin/activites',
     ['ActivityController', 'index']
 );
-
-// Vérification et renvoi de l'e-mail
-Flight::route('GET /verify-email', 'AuthController::verifyEmail');
-Flight::route('POST /renvoyer-verification', 'AuthController::resendEmailVerificationPublic');
-Flight::route('POST /parametres/email-renvoyer', 'AuthController::resendEmailVerification');
-
 
 // Adresse inexistante
 Flight::map('notFound', function () {

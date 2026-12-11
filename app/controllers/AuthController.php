@@ -5,7 +5,7 @@ class AuthController
     {
         return [
             'values'  => ['nom' => '', 'email' => '', 'confirm_email' => ''],
-            'errors'  => ['nom' => '', 'email' => '', 'confirm_email' => '', 'password' => '', 'confirm_password' => ''],
+            'errors'  => ['nom' => '', 'email' => '', 'confirm_email' => '', 'password' => '', 'confirm_password' => '', 'security' => ''],
             'success' => false,
         ];
     }
@@ -25,7 +25,10 @@ class AuthController
             Flight::redirect('/dashboard');
             return;
         }
-        Flight::render('auth/register', self::emptyRegister() + ['csrf' => Auth::csrfToken()]);
+        Flight::render('auth/register', self::emptyRegister() + [
+            'csrf' => Auth::csrfToken(),
+            'securityQuestions' => SecurityQuestions::QUESTIONS,
+        ]);
     }
 
     public static function validateRegisterAjax()
@@ -49,6 +52,7 @@ class AuthController
             Flight::render('auth/register', [
                 'values' => $result['values'], 'errors' => $result['errors'],
                 'success' => false, 'csrf' => Auth::csrfToken(),
+                'securityQuestions' => SecurityQuestions::QUESTIONS,
             ]);
             return;
         }
@@ -56,19 +60,21 @@ class AuthController
         $v = $result['values'];
         $hash = password_hash((string)$_POST['password'], PASSWORD_DEFAULT);
         try {
-            $userId = $repo->create($v['nom'], $v['email'], $hash);
-            self::createAndSendEmailVerification($userId, $v['email']);
+            $securityAnswers = SecurityQuestions::prepare($_POST);
+            $userId = $repo->create($v['nom'], $v['email'], $hash, $securityAnswers);
         } catch (PDOException $e) {
             // Double envoi : l'email vient d'être pris entre la validation et l'insertion
             $result['errors']['email'] = 'Cet email est déjà utilisé.';
             Flight::render('auth/register', [
                 'values' => $v, 'errors' => $result['errors'],
                 'success' => false, 'csrf' => Auth::csrfToken(),
+                'securityQuestions' => SecurityQuestions::QUESTIONS,
             ]);
             return;
         }
 
-        $_SESSION['flash'] = 'Inscription réussie. Consultez votre e-mail pour vérifier votre adresse avant de vous connecter.';
+        Audit::log('inscription_en_attente', 'user', (int)$userId, 'Compte créé en attente de validation administrative.');
+        $_SESSION['flash'] = 'Inscription réussie. Votre compte attend la validation d’un administrateur. Vous pourrez vous connecter après son approbation.';
         Flight::redirect('/login');
     }
 
@@ -150,13 +156,16 @@ class AuthController
             return;
         }
 
-        if ((int)$user['actif'] !== 1) {
-            self::loginError($result['values'], "Ce compte est désactivé. Contactez l'administrateur.");
-            return;
-        }
-
-        if (empty($user['email_verified_at'])) {
-            self::loginError($result['values'], 'Votre adresse e-mail doit être vérifiée avant connexion. Consultez votre boîte e-mail.');
+        if (($user['approval_status'] ?? 'active') !== 'active' || (int)$user['actif'] !== 1) {
+            $statusMessages = [
+                'pending' => 'Votre compte attend la validation d’un administrateur.',
+                'rejected' => 'Cette inscription a été refusée. Contactez l’administrateur si vous pensez qu’il s’agit d’une erreur.',
+                'suspended' => 'Ce compte est suspendu. Contactez l’administrateur.',
+            ];
+            self::loginError(
+                $result['values'],
+                $statusMessages[$user['approval_status'] ?? 'suspended'] ?? 'Ce compte n’est pas actif.'
+            );
             return;
         }
 
@@ -181,13 +190,13 @@ class AuthController
             'email' => '',
             'sent' => false,
             'error' => '',
+            'securityQuestions' => SecurityQuestions::QUESTIONS,
         ]);
     }
 
-    private static function passwordResetUrl($token)
+    private static function adminResetUrl(string $token): string
     {
-        $mailConfig = Flight::get('config')['mail'] ?? [];
-        $baseUrl = rtrim((string)($mailConfig['app_url'] ?? ''), '/');
+        $baseUrl = rtrim((string)(Flight::get('config')['app']['url'] ?? ''), '/');
         if ($baseUrl === '') {
             $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
             if (!preg_match('/\\A[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\\z/D', $host)) {
@@ -198,34 +207,6 @@ class AuthController
         }
 
         return $baseUrl . '/reset-password?token=' . rawurlencode($token);
-    }
-
-    private static function sendPasswordResetEmail($email, $token)
-    {
-        $mailConfig = Flight::get('config')['mail'] ?? [];
-        $from = (string)($mailConfig['from'] ?? '');
-        if (!filter_var($from, FILTER_VALIDATE_EMAIL) || !function_exists('mail')) {
-            error_log('Réinitialisation AL TRANS : configurez AL_TRANS_MAIL_FROM et le service mail PHP.');
-            return false;
-        }
-
-        $link = self::passwordResetUrl($token);
-        $minutes = (int)(Flight::get('config')['auth']['reset_minutes'] ?? 30);
-        $subject = 'Réinitialisation de votre mot de passe AL TRANS';
-        $message = "Bonjour,\n\n" .
-            "Une demande de réinitialisation du mot de passe de votre compte AL TRANS a été reçue.\n" .
-            "Utilisez ce lien dans les $minutes prochaines minutes :\n\n" . $link . "\n\n" .
-            "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n" .
-            "L'équipe AL TRANS";
-        $headers = "From: AL TRANS <" . $from . ">\r\n" .
-            "Content-Type: text/plain; charset=UTF-8\r\n" .
-            "X-Mailer: PHP/" . phpversion();
-
-        if (!mail($email, $subject, $message, $headers)) {
-            error_log('Réinitialisation AL TRANS : l’envoi de l’e-mail a échoué.');
-            return false;
-        }
-        return true;
     }
 
     public static function postForgotPassword()
@@ -242,38 +223,34 @@ class AuthController
                 'email' => $email,
                 'sent' => false,
                 'error' => 'Saisissez une adresse e-mail valide.',
+                'securityQuestions' => SecurityQuestions::QUESTIONS,
             ]);
             return;
         }
 
-        $repo = self::repo();
-        $user = $repo->getUserByEmail($email);
-        $cfg = Flight::get('config')['auth'];
-        if ($user && (int)$user['actif'] === 1 && $repo->canRequestPasswordReset(
-            $user['id'],
-            $cfg['reset_max_requests_per_hour'] ?? 3
-        )) {
-            $token = bin2hex(random_bytes(32));
-            $expiresAt = gmdate('Y-m-d H:i:s', time() + ((int)($cfg['reset_minutes'] ?? 30) * 60));
-            $repo->createPasswordReset($user['id'], hash('sha256', $token), $expiresAt);
-            self::sendPasswordResetEmail($email, $token);
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $requestId = self::repo()->createAdminPasswordResetRequest($email, hash('sha256', $ip), $_POST);
+        if ($requestId !== null) {
+            Audit::log('demande_reinitialisation_mdp', 'password_reset_request', $requestId);
         }
 
-        // Réponse identique pour comptes existants/inexistants afin de ne pas révéler les adresses.
+        // Réponse identique pour ne pas révéler l’existence d’un compte.
         Flight::render('auth/forgot-password', [
             'csrf' => Auth::csrfToken(),
             'email' => '',
             'sent' => true,
             'error' => '',
+            'securityQuestions' => SecurityQuestions::QUESTIONS,
         ]);
     }
 
     public static function showResetPassword()
     {
-        Auth::requireGuest();
+        header('Cache-Control: no-store, private');
+        header('Referrer-Policy: no-referrer');
         $token = (string)($_GET['token'] ?? '');
         $valid = preg_match('/\\A[a-f0-9]{64}\\z/i', $token) === 1
-            && self::repo()->isPasswordResetTokenValid(hash('sha256', $token));
+            && self::repo()->isAdminResetTokenValid(hash('sha256', $token));
 
         Flight::render('auth/reset-password', [
             'csrf' => Auth::csrfToken(),
@@ -285,7 +262,6 @@ class AuthController
 
     public static function postResetPassword()
     {
-        Auth::requireGuest();
         if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
             Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
         }
@@ -293,7 +269,7 @@ class AuthController
         $token = (string)($_POST['token'] ?? '');
         $tokenHash = hash('sha256', $token);
         $valid = preg_match('/\\A[a-f0-9]{64}\\z/i', $token) === 1
-            && self::repo()->isPasswordResetTokenValid($tokenHash);
+            && self::repo()->isAdminResetTokenValid($tokenHash);
         $password = (string)($_POST['password'] ?? '');
         $confirmation = (string)($_POST['confirm_password'] ?? '');
         $min = (int)(Flight::get('config')['auth']['password_min'] ?? 8);
@@ -324,7 +300,7 @@ class AuthController
             return;
         }
 
-        if (!self::repo()->resetPasswordByToken($tokenHash, password_hash($password, PASSWORD_DEFAULT))) {
+        if (!self::repo()->resetPasswordByAdminToken($tokenHash, password_hash($password, PASSWORD_DEFAULT))) {
             Flight::render('auth/reset-password', [
                 'csrf' => Auth::csrfToken(), 'token' => '', 'valid' => false,
                 'errors' => $errors,
@@ -390,13 +366,13 @@ class AuthController
             'email' => $user['email'],
         ];
 
-        $pendingEmailVerification = self::repo()->getUnverifiedEmailVerification((int)$user['id']);
+        $pendingEmailChange = self::repo()->pendingEmailChange((int)$user['id']);
         Flight::render('account/settings', [
             'name' => $user['nom'],
             'role' => Auth::role(),
             'values' => $values,
             'flash' => $flash,
-            'pendingEmailVerification' => $pendingEmailVerification,
+            'pendingEmailChange' => $pendingEmailChange,
             'csrf' => Auth::csrfToken(),
         ]);
     }
@@ -438,23 +414,30 @@ class AuthController
 
         try {
             $user = self::repo()->getUserById($userId);
-            self::repo()->updateProfile($userId, $name);
-
-            if ($user && strcasecmp((string)$user['email'], $email) !== 0) {
-                self::createAndSendEmailVerification($userId, $email);
-                $_SESSION['user_name'] = $name;
-                Audit::log('demande_verification_email', 'user', $userId, 'Nouvelle adresse e-mail en attente de vérification.');
+            $emailChanged = $user && strcasecmp((string)$user['email'], $email) !== 0;
+            if (!self::repo()->requestEmailChange($userId, $email, $name)) {
+                $_SESSION['settings_flash'] = [
+                    'type' => 'danger',
+                    'message' => 'Cette adresse e-mail est déjà utilisée ou la demande ne peut pas être enregistrée.',
+                    'profile_values' => ['nom' => $name, 'email' => $email],
+                    'section' => 'profile',
+                ];
+                Flight::redirect('/parametres');
+                return;
+            }
+            $_SESSION['user_name'] = $name;
+            if ($emailChanged) {
+                Audit::log('demande_changement_email', 'user', $userId, 'Nouvelle adresse soumise à approbation administrative.');
                 $_SESSION['settings_flash'] = [
                     'type' => 'success',
-                    'message' => 'Le nom a été mis à jour. Vérifiez la nouvelle adresse e-mail ' . $email . ' avant son activation.',
+                    'message' => 'Votre nom a été enregistré. L’adresse principale reste inchangée jusqu’à la décision d’un administrateur.',
                     'section' => 'profile',
                 ];
             } else {
-                $_SESSION['user_name'] = $name;
-                Audit::log('modification_profil', 'user', $userId, 'Profil modifié ; nouvelle adresse e-mail éventuellement en attente.');
+                Audit::log('modification_profil', 'user', $userId, 'Nom modifié.');
                 $_SESSION['settings_flash'] = [
                     'type' => 'success',
-                    'message' => 'Votre profil a été enregistré. Toute nouvelle adresse e-mail nécessite une vérification.',
+                    'message' => 'Votre nom a été enregistré. Toute demande d’adresse précédente a été annulée.',
                     'section' => 'profile',
                 ];
             }
@@ -469,13 +452,6 @@ class AuthController
             return;
         }
 
-        $_SESSION['user_name'] = $name;
-        Audit::log('modification_profil', 'user', $userId, 'Nom ou adresse e-mail modifié.');
-        $_SESSION['settings_flash'] = [
-            'type' => 'success',
-            'message' => 'Votre nom et votre adresse e-mail ont été mis à jour.',
-            'section' => 'profile',
-        ];
         Flight::redirect('/parametres');
     }
 
@@ -607,9 +583,16 @@ class AuthController
         Auth::requirePermission('accounts.manage');
         $flash = $_SESSION['admin_flash'] ?? null;
         unset($_SESSION['admin_flash']);
+        $status = (string)($_GET['statut'] ?? '');
+        if (!in_array($status, ['pending', 'active', 'rejected', 'suspended'], true)) {
+            $status = '';
+        }
         Flight::render('dashboard/admin', [
             'name' => $_SESSION['user_name'],
-            'users' => self::repo()->getAllUsers(),
+            'users' => self::repo()->getAllUsers($status),
+            'accountStatusFilter' => $status,
+            'pendingEmailChanges' => self::repo()->pendingEmailChangeRequests(),
+            'pendingPasswordResets' => self::repo()->pendingPasswordResetRequests(),
             'csrf' => Auth::csrfToken(),
             'flash' => $flash,
         ]);
@@ -649,6 +632,10 @@ class AuthController
             self::redirectToAdmin('Rôle sélectionné invalide.', 'danger');
             return;
         }
+        if (self::repo()->emailExists($email)) {
+            self::redirectToAdmin('Cette adresse e-mail est déjà associée à un compte ou à une demande en attente.', 'danger');
+            return;
+        }
 
         try {
             $newId = self::repo()->createWithRole($name, $email, password_hash($password, PASSWORD_DEFAULT), $role);
@@ -686,133 +673,96 @@ class AuthController
         self::redirectToAdmin('Le rôle du compte a été mis à jour.');
     }
 
-    public static function toggleAccountStatus()
+    public static function decideAccountStatus(): void
     {
         Auth::requirePermission('accounts.manage');
         if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
             Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
-            exit;
         }
-
         $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
-        $active = ($_POST['actif'] ?? '') === '1';
-        if (!$id) {
-            self::redirectToAdmin('Compte invalide.', 'danger');
+        $status = (string)($_POST['status'] ?? '');
+        if (!$id || !in_array($status, ['active', 'rejected', 'suspended'], true)) {
+            self::redirectToAdmin('Compte ou décision invalide.', 'danger');
             return;
         }
-        if ((int)$id === (int)$_SESSION['user_id'] && !$active) {
-            self::redirectToAdmin('Tu ne peux pas désactiver ton propre compte.', 'danger');
+        if ((int)$id === (int)$_SESSION['user_id']) {
+            self::redirectToAdmin('Vous ne pouvez pas modifier votre propre statut de compte.', 'danger');
             return;
         }
-        if (!self::repo()->setActive((int)$id, $active)) {
-            self::redirectToAdmin('Action refusée : il faut conserver au moins un administrateur actif.', 'danger');
+        if (!self::repo()->setApprovalStatus((int)$id, $status, (int)$_SESSION['user_id'])) {
+            self::redirectToAdmin('Action refusée : vérifiez la transition et conservez au moins un administrateur actif.', 'danger');
             return;
         }
-        Audit::log($active ? 'activation' : 'desactivation', 'user', (int)$id);
-        self::redirectToAdmin($active ? 'Le compte a été activé.' : 'Le compte a été désactivé.');
-    }
-
-    // ---------------- Vérification de l'adresse e-mail ----------------
-
-    private static function emailVerificationUrl($token): string
-    {
-        $mailConfig = Flight::get('config')['mail'] ?? [];
-        $baseUrl = rtrim((string)($mailConfig['app_url'] ?? ''), '/');
-        if ($baseUrl === '') {
-            $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
-            if (!preg_match('/\A[a-zA-Z0-9.-]+(?::[0-9]{1,5})?\z/D', $host)) {
-                $host = 'localhost';
-            }
-            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-            $baseUrl = $scheme . '://' . $host;
-        }
-        return $baseUrl . '/verify-email?token=' . rawurlencode($token);
-    }
-
-    private static function createAndSendEmailVerification(int $userId, string $email): void
-    {
-        $token = bin2hex(random_bytes(32));
-        $expiresAt = gmdate('Y-m-d H:i:s', time() + 24 * 60 * 60);
-        self::repo()->createEmailVerification($userId, $email, hash('sha256', $token), $expiresAt);
-
-        $mailConfig = Flight::get('config')['mail'] ?? [];
-        $from = (string)($mailConfig['from'] ?? '');
-        $link = self::emailVerificationUrl($token);
-        $subject = 'Vérification de votre adresse e-mail AL TRANS';
-        $message = "Bonjour,\n\nVeuillez vérifier votre adresse e-mail AL TRANS avec ce lien :\n\n" . $link
-            . "\n\nCe lien expire dans 24 heures.\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.";
-
-        if (!filter_var($from, FILTER_VALIDATE_EMAIL) || !function_exists('mail')) {
-            error_log('Vérification e-mail AL TRANS (mode simulé) : ' . $link);
-            return;
-        }
-
-        $headers = "From: AL TRANS <" . $from . ">\r\n" .
-            "Content-Type: text/plain; charset=UTF-8\r\n" .
-            "X-Mailer: PHP/" . phpversion();
-        if (!mail($email, $subject, $message, $headers)) {
-            error_log('Vérification e-mail AL TRANS : l’envoi a échoué ; lien simulé : ' . $link);
-        }
-    }
-
-    public static function verifyEmail()
-    {
-        Auth::requireGuest();
-        $token = (string)($_GET['token'] ?? '');
-        $valid = preg_match('/\A[a-f0-9]{64}\z/i', $token) === 1
-            && self::repo()->verifyEmailByToken(hash('sha256', $token));
-
-        if ($valid) {
-            $_SESSION['flash'] = 'Votre adresse e-mail a été vérifiée. Vous pouvez maintenant vous connecter.';
-            Audit::log('verification_email', 'user', (int)($_SESSION['user_id'] ?? 0), 'Adresse e-mail vérifiée.');
-        } else {
-            $_SESSION['flash'] = 'Le lien de vérification est invalide, expiré ou déjà utilisé.';
-        }
-        Flight::redirect('/login');
-    }
-
-    public static function resendEmailVerification()
-    {
-        Auth::requireRole();
-        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
-            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
-        }
-
-        $userId = (int)$_SESSION['user_id'];
-        $user = self::repo()->getUserById($userId);
-        if (!$user) {
-            Flight::redirect('/login');
-            return;
-        }
-
-        $pending = self::repo()->getUnverifiedEmailVerification($userId);
-        $email = $pending['email'] ?? $user['email'];
-        self::createAndSendEmailVerification($userId, $email);
-
-        $_SESSION['settings_flash'] = [
-            'type' => 'success',
-            'message' => 'Un nouveau lien de vérification a été envoyé à ' . $email . '.',
-            'section' => 'profile',
+        Audit::log('decision_compte', 'user', (int)$id, 'Nouveau statut : ' . $status);
+        $messages = [
+            'active' => 'Le compte est actif.',
+            'rejected' => 'L’inscription a été refusée.',
+            'suspended' => 'Le compte a été suspendu.',
         ];
-        Flight::redirect('/parametres');
+        self::redirectToAdmin($messages[$status]);
     }
 
-    public static function resendEmailVerificationPublic()
+    public static function decideEmailChange(): void
     {
-        Auth::requireGuest();
+        Auth::requirePermission('accounts.manage');
         if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
             Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
         }
+        $id = filter_var($_POST['request_id'] ?? null, FILTER_VALIDATE_INT);
+        $decision = (string)($_POST['decision'] ?? '');
+        if (!$id || !in_array($decision, ['approved', 'rejected'], true)
+            || !self::repo()->decideEmailChange((int)$id, $decision, (int)$_SESSION['user_id'])) {
+            self::redirectToAdmin('La demande d’adresse n’a pas pu être traitée. Vérifiez qu’elle est toujours en attente et que l’adresse est disponible.', 'danger');
+            return;
+        }
+        Audit::log('decision_changement_email', 'email_change_request', (int)$id, $decision);
+        self::redirectToAdmin($decision === 'approved'
+            ? 'La nouvelle adresse e-mail a été approuvée.'
+            : 'La demande de changement d’adresse a été refusée.');
+    }
 
-        $email = trim((string)($_POST['email'] ?? ''));
-        if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $user = self::repo()->getUserByEmail($email);
-            if ($user && empty($user['email_verified_at'])) {
-                self::createAndSendEmailVerification((int)$user['id'], $email);
-            }
+    public static function decidePasswordResetRequest(): void
+    {
+        Auth::requirePermission('accounts.manage');
+        if (!Auth::csrfValid($_POST['csrf'] ?? '')) {
+            Flight::halt(403, 'Formulaire expiré. Rechargez la page.');
+        }
+        $id = filter_var($_POST['request_id'] ?? null, FILTER_VALIDATE_INT);
+        $decision = (string)($_POST['decision'] ?? '');
+        if (!$id || !in_array($decision, ['approved', 'rejected'], true)) {
+            self::redirectToAdmin('Demande de réinitialisation invalide.', 'danger');
+            return;
+        }
+        if ($decision === 'approved' && ($_POST['identity_verified'] ?? '') !== '1') {
+            self::redirectToAdmin('Confirmez la vérification d’identité hors ligne avant d’autoriser cette réinitialisation.', 'warning');
+            return;
         }
 
-        $_SESSION['flash'] = 'Si cette adresse correspond à un compte non vérifié, un nouveau lien vient d’être envoyé.';
-        Flight::redirect('/login');
+        $token = $decision === 'approved' ? bin2hex(random_bytes(32)) : null;
+        $expiresAt = $token === null ? null : gmdate('Y-m-d H:i:s', time() + 15 * 60);
+        $saved = self::repo()->decidePasswordResetRequest(
+            (int)$id,
+            $decision,
+            (int)$_SESSION['user_id'],
+            $token === null ? null : hash('sha256', $token),
+            $expiresAt
+        );
+        if (!$saved) {
+            self::redirectToAdmin('La demande n’est plus en attente ou le compte n’est plus actif.', 'danger');
+            return;
+        }
+
+        Audit::log('decision_reinitialisation_mdp', 'password_reset_request', (int)$id, $decision);
+        if ($token !== null) {
+            $_SESSION['admin_flash'] = [
+                'message' => 'Réinitialisation autorisée. Remettez ce lien directement à l’utilisateur après vérification d’identité; il expire dans 15 minutes et ne s’affichera qu’une fois.',
+                'type' => 'warning',
+                'reset_link' => self::adminResetUrl($token),
+            ];
+            Flight::redirect('/admin/comptes');
+            return;
+        }
+        self::redirectToAdmin('La demande de réinitialisation a été refusée.');
     }
+
 }

@@ -56,5 +56,5 @@ Le script de premier administrateur refuse de créer un nouveau compte si un adm
 
 ## À compléter plus tard
 - Développer les écrans de commande, gestion des trajets, affectations, chauffeurs, véhicules, facturation et statistiques.
-- Configurer le service e-mail PHP et les variables `AL_TRANS_MAIL_FROM` et `AL_TRANS_APP_URL` pour la réinitialisation des mots de passe en production.
+- Les inscriptions, changements d’adresse et demandes de récupération passent désormais par l’administration; aucun service SMTP n’est requis.
 - Ajouter les informations réelles de trajets et horaires.

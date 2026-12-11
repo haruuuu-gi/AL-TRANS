@@ -18,6 +18,12 @@ class ReservationRepository
         'annulee'
     ];
 
+    private const TRANSITIONS = [
+        'en_attente' => ['confirmee', 'annulee'],
+        'confirmee' => ['annulee'],
+        'annulee' => [],
+    ];
+
     private PDO $pdo;
 
     public function __construct(PDO $pdo)
@@ -33,6 +39,11 @@ class ReservationRepository
     public static function statuses(): array
     {
         return self::STATUSES;
+    }
+
+    public static function allowedNextStatuses(string $status): array
+    {
+        return self::TRANSITIONS[$status] ?? [];
     }
 
     /**
@@ -225,39 +236,93 @@ class ReservationRepository
     }
 
     /**
+     * Historique chronologique des changements de statut.
+     */
+    public function statusHistory(int $reservationId): array
+    {
+        $statement = $this->pdo->prepare(
+            "SELECT h.old_status, h.new_status, h.changed_at,
+                    u.nom AS changed_by_name
+             FROM reservation_status_history h
+             LEFT JOIN users u ON u.id = h.changed_by
+             WHERE h.reservation_id = ?
+             ORDER BY h.changed_at ASC, h.id ASC"
+        );
+
+        $statement->execute([$reservationId]);
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Modifier le statut d'une réservation.
      */
     public function updateStatus(
         int $id,
-        string $status
-    ): bool {
+        string $status,
+        int $changedBy
+    ): string {
 
         if (!in_array($status, self::STATUSES, true)) {
-            return false;
+            return 'invalid_status';
         }
 
-        $statement = $this->pdo->prepare(
-            "UPDATE reservations
-             SET status = ?,
-                 updated_at = datetime('now')
-             WHERE id = ?"
-        );
+        $this->pdo->beginTransaction();
 
-        $statement->execute([$status, $id]);
+        try {
+            $currentQuery = $this->pdo->prepare(
+                'SELECT status FROM reservations WHERE id = ? LIMIT 1'
+            );
+            $currentQuery->execute([$id]);
+            $oldStatus = $currentQuery->fetchColumn();
 
-        if ($statement->rowCount() > 0) {
-            return true;
+            if ($oldStatus === false) {
+                $this->pdo->commit();
+                return 'not_found';
+            }
+
+            if ($oldStatus === $status) {
+                $this->pdo->commit();
+                return 'unchanged';
+            }
+
+            if (!in_array($status, self::allowedNextStatuses($oldStatus), true)) {
+                $this->pdo->commit();
+                return 'invalid_transition';
+            }
+
+            if ($status === 'confirmee' && !$this->hasPaidPayment($id)) {
+                $this->pdo->commit();
+                return 'payment_required';
+            }
+
+            $update = $this->pdo->prepare(
+                "UPDATE reservations
+                 SET status = ?, updated_at = datetime('now')
+                 WHERE id = ? AND status = ?"
+            );
+            $update->execute([$status, $id, $oldStatus]);
+
+            if ($update->rowCount() !== 1) {
+                $this->pdo->rollBack();
+                return 'invalid_transition';
+            }
+
+            $history = $this->pdo->prepare(
+                'INSERT INTO reservation_status_history
+                    (reservation_id, old_status, new_status, changed_by)
+                 VALUES (?, ?, ?, ?)'
+            );
+            $history->execute([$id, $oldStatus, $status, $changedBy]);
+
+            $this->pdo->commit();
+            return 'updated';
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
         }
-
-        // Vérifier si la réservation existe déjà
-        $check = $this->pdo->prepare(
-            "SELECT 1 FROM reservations
-             WHERE id = ? LIMIT 1"
-        );
-
-        $check->execute([$id]);
-
-        return (bool) $check->fetchColumn();
     }
 
     /**

@@ -52,6 +52,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (data.errors && data.errors._global) {
             setStatus("warning", data.errors._global);
+        } else if (data.errors && data.errors.security) {
+            setStatus("warning", data.errors.security);
         }
     }
 
@@ -75,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
             applyServerResult(data);
 
             if (data.ok) {
-                setStatus("success", "Validation OK ✅ Envoi en cours...");
+                setStatus("success", "Validation OK ✅ Création du compte en cours...");
                 form.submit();
             } else {
                 setStatus("danger", "Veuillez corriger les erreurs.");

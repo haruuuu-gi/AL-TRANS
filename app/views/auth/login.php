@@ -67,11 +67,6 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
       <p class="auth-switch">Pas encore de compte ? <a href="/register">Créer un compte</a></p>
       <a class="visitor-access-button" href="/#trajets"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-6 6a6 6 0 0 1 12 0m1-9h2m-1-1v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Continuer comme visiteur</a>
       <p class="visitor-access-note">Consultez les trajets et tarifs sans compte.</p>
-      <form method="post" action="/renvoyer-verification" class="mt-3">
-        <input type="hidden" name="csrf" value="<?= e($csrf ?? '') ?>">
-        <input type="hidden" name="email" value="<?= e($values['email'] ?? '') ?>">
-        <button class="btn btn-link p-0" type="submit">Renvoyer le lien de vérification</button>
-      </form>
     </section>
     <footer class="auth-foot">© <?= date('Y') ?> AL TRANS · Transport &amp; logistique</footer>
   </main>

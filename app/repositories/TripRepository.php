@@ -229,6 +229,13 @@ class TripRepository
             $reservation->execute([$reference, $userId, $tripId, $total]);
             $reservationId = (int)$this->pdo->lastInsertId();
 
+            $initialStatus = $this->pdo->prepare(
+                "INSERT INTO reservation_status_history
+                    (reservation_id, old_status, new_status, changed_by)
+                 VALUES (?, NULL, 'en_attente', ?)"
+            );
+            $initialStatus->execute([$reservationId, $userId]);
+
             $seatInsert = $this->pdo->prepare(
                 'INSERT INTO reservation_seats
                     (reservation_id, trip_id, seat_number, passenger_name, passenger_phone)

@@ -83,17 +83,13 @@ $homeUrl = ($role ?? '') === 'administrateur' ? '/admin' : '/dashboard';
         <button class="al-btn-dark" type="submit">Changer le mot de passe</button>
       </form>
     </section>
-    <div class="mb-3">
-          <?php if (!empty($pendingEmailVerification)): ?>
-            <div class="alert alert-info">
-              Adresse en attente de vérification : <strong><?= $h($pendingEmailVerification['email']) ?></strong>
-            </div>
-            <form method="post" action="/parametres/email-renvoyer">
-              <input type="hidden" name="csrf" value="<?= $h($csrf) ?>">
-              <button class="btn btn-outline-primary btn-sm" type="submit">Renvoyer le lien de vérification</button>
-            </form>
-          <?php endif; ?>
-        </div>
+    <?php if (!empty($pendingEmailChange)): ?>
+      <div class="alert alert-info" role="status">
+        Demande d’adresse en attente : <strong><?= $h($pendingEmailChange['new_email']) ?></strong>.
+        Votre adresse actuelle reste utilisée jusqu’à la décision de l’administrateur.
+        <div class="small mt-1">Demandée le <?= $h($pendingEmailChange['requested_at']) ?>.</div>
+      </div>
+    <?php endif; ?>
   </div>
   <footer class="dashboard-footer">© <?= date('Y') ?> AL TRANS · Fiable sur la route. Présent à chaque étape.</footer>
 </main>

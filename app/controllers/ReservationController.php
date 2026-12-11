@@ -113,12 +113,14 @@ class ReservationController
 
         $seats = $repo->seats($id);
         $payments = $repo->payments($id);
+        $statusHistory = $repo->statusHistory($id);
 
         Flight::render('admin/reservations/detail', [
             'reservation' => $reservation,
             'seats' => $seats,
             'payments' => $payments,
-            'statuses' => ReservationRepository::statuses(),
+            'allowedStatuses' => ReservationRepository::allowedNextStatuses($reservation['status']),
+            'statusHistory' => $statusHistory,
             'csrf' => Auth::csrfToken()
         ]);
     }
@@ -138,44 +140,28 @@ class ReservationController
             ReservationRepository::statuses(),
             true
         )) {
-            Audit::log('changement_statut', 'reservation', $id, 'nouveau statut : ' . $status);
             self::flashAndGo('Statut invalide.', 'danger');
             return;
         }
 
         $repo = self::repo();
 
-        if (!$repo->find($id)) {
-            Flight::notFound();
-            return;
-        }
-
-        if ($status === 'confirmee' && !$repo->hasPaidPayment($id)) {
-            self::flashAndGo(
-                'Impossible de confirmer : aucun paiement réussi.',
-                'warning'
-            );
-            return;
-        }
-
-        if (!$repo->updateStatus($id, $status)) {
-            self::flashAndGo(
-                'Impossible de modifier le statut.',
-                'danger'
-            );
-            return;
-        }
-
-        self::flashAndGo(
-            'Le statut de la réservation a été modifié.'
+        $result = $repo->updateStatus(
+            $id,
+            $status,
+            (int)($_SESSION['user_id'] ?? 0)
         );
+
+        $messages = [
+            'not_found' => ['Réservation introuvable.', 'danger'],
+            'unchanged' => ['La réservation possède déjà ce statut.', 'warning'],
+            'invalid_transition' => ['Cette transition de statut n’est pas autorisée.', 'danger'],
+            'payment_required' => ['Impossible de confirmer : aucun paiement réussi.', 'warning'],
+            'updated' => ['Le statut de la réservation a été modifié.', 'success'],
+        ];
+
+        [$message, $type] = $messages[$result]
+            ?? ['Impossible de modifier le statut.', 'danger'];
+        self::flashAndGo($message, $type);
     }
-    public static function statuses(): array
-{
-    return [
-        'en_attente',
-        'confirmee',
-        'annulee'
-    ];
-}
 }

@@ -73,6 +73,22 @@ class Auth
             && in_array(self::role(), self::PERMISSIONS[$permission], true);
     }
 
+    private static function refreshActiveAccount(): bool
+    {
+        $st = Flight::db()->prepare(
+            'SELECT nom, role, actif, approval_status FROM users WHERE id = ? LIMIT 1'
+        );
+        $st->execute([(int)($_SESSION['user_id'] ?? 0)]);
+        $user = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$user || (int)$user['actif'] !== 1 || ($user['approval_status'] ?? 'active') !== 'active') {
+            self::logout();
+            return false;
+        }
+        $_SESSION['user_role'] = $user['role'];
+        $_SESSION['user_name'] = $user['nom'];
+        return true;
+    }
+
     public static function requireGuest()
     {
         if (self::check()) {
@@ -87,6 +103,10 @@ class Auth
             Flight::redirect('/login');
             exit;
         }
+        if (!self::refreshActiveAccount()) {
+            Flight::redirect('/login');
+            exit;
+        }
         if (!self::can($permission)) {
             Flight::halt(403, '403 : action interdite pour votre rôle.');
             exit;
@@ -97,6 +117,10 @@ class Auth
     public static function requireRole(array $roles = [])
     {
         if (!self::check()) {
+            Flight::redirect('/login');
+            exit;
+        }
+        if (!self::refreshActiveAccount()) {
             Flight::redirect('/login');
             exit;
         }

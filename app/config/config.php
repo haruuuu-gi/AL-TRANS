@@ -34,11 +34,8 @@ return [
         'max_attempts'    => 5,
         'lock_minutes'    => 15,
         'password_min'    => 8,
-        'reset_minutes'   => 30,
-        'reset_max_requests_per_hour' => 3,
     ],
-    'mail' => [
-        'from' => getenv('AL_TRANS_MAIL_FROM') ?: '',
-        'app_url' => getenv('AL_TRANS_APP_URL') ?: '',
+    'app' => [
+        'url' => getenv('AL_TRANS_APP_URL') ?: '',
     ],
 ];

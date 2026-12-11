@@ -18,6 +18,7 @@ class Validator
         $errors = [
             'nom' => '', 'email' => '', 'confirm_email' => '',
             'password' => '', 'confirm_password' => '',
+            'security' => '',
         ];
 
         $values = [
@@ -64,6 +65,8 @@ class Validator
         if ($repo && $errors['email'] === '' && $repo->emailExists($values['email'])) {
             $errors['email'] = 'Cet email est déjà utilisé.';
         }
+
+        $errors['security'] = SecurityQuestions::validationError($input) ?? '';
 
         return ['ok' => self::allEmpty($errors), 'errors' => $errors, 'values' => $values];
     }

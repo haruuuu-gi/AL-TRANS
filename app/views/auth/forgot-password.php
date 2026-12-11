@@ -33,12 +33,12 @@
     <section class="auth-card" aria-labelledby="page-title">
       <div class="al-kicker">Récupération du compte</div>
       <h2 id="page-title">Mot de passe oublié ?</h2>
-      <p class="auth-intro">Saisissez l’adresse e-mail associée à votre compte. Nous vous enverrons un lien de réinitialisation s’il existe.</p>
+      <p class="auth-intro">Votre demande sera transmise à l’administrateur. Après une vérification d’identité effectuée par un moyen indépendant, il pourra vous remettre un accès temporaire.</p>
 
       <?php if (!empty($sent)): ?>
         <div class="reset-success-note" role="status">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5"/></svg>
-          <span>Si cette adresse correspond à un compte actif, un lien de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.</span>
+          <span>Si cette adresse correspond à un compte, la demande a été enregistrée. Un administrateur examinera la demande après vérification de votre identité. La connaissance de l’adresse ou des réponses secrètes ne suffit pas à autoriser la réinitialisation.</span>
         </div>
       <?php else: ?>
         <?php if (!empty($error)): ?><div class="alert alert-danger" role="alert"><?= $e($error) ?></div><?php endif; ?>
@@ -48,7 +48,24 @@
             <label for="email" class="form-label">Adresse e-mail</label>
             <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required class="form-control" placeholder="vous@exemple.com" value="<?= $e($email ?? '') ?>">
           </div>
-          <button class="btn al-btn-primary auth-submit" type="submit">Envoyer le lien de réinitialisation <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <details class="mb-3">
+            <summary>Ajouter les réponses aux questions de sécurité (facultatif)</summary>
+            <p class="form-text mt-2">Ces réponses ne déclenchent pas la réinitialisation et ne remplacent pas la vérification d’identité par l’administrateur.</p>
+            <?php for ($slot = 1; $slot <= 3; $slot++): ?>
+              <div class="mb-2">
+                <label for="security-question-<?= $slot ?>" class="form-label">Question <?= $slot ?></label>
+                <select class="form-control" id="security-question-<?= $slot ?>" name="security_question_<?= $slot ?>">
+                  <option value="">Ne pas répondre</option>
+                  <?php foreach (($securityQuestions ?? []) as $key => $question): ?>
+                    <option value="<?= $e($key) ?>"><?= $e($question) ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <label for="security-answer-<?= $slot ?>" class="form-label mt-1">Réponse <?= $slot ?></label>
+                <input class="form-control" id="security-answer-<?= $slot ?>" name="security_answer_<?= $slot ?>" type="password" maxlength="72" autocomplete="off">
+              </div>
+            <?php endfor; ?>
+          </details>
+          <button class="btn al-btn-primary auth-submit" type="submit">Envoyer la demande à l’administrateur <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </form>
       <?php endif; ?>
 

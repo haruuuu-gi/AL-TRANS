@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0c2035">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
   <title>Nouveau mot de passe | AL TRANS</title>
   <link rel="stylesheet" href="/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/css/al-trans.css">
@@ -19,7 +21,7 @@
     <div class="story-copy">
       <span class="story-kicker">Dernière étape</span>
       <h1>Choisissez<br>un nouvel <span>accès.</span></h1>
-      <p>Votre sécurité compte. Ce lien est personnel, temporaire et ne peut être utilisé qu’une seule fois.</p>
+      <p>Après vérification de votre identité par un administrateur, cet accès est personnel, temporaire et ne peut être utilisé qu’une seule fois.</p>
       <div class="story-route" aria-hidden="true"><span>LIEN SÉCURISÉ</span><span class="route-dots"><span></span></span><span>NOUVEAU MOT DE PASSE</span></div>
     </div>
     <div class="story-foot">Fiable sur la route. Présent à chaque étape.</div>
@@ -34,8 +36,8 @@
       <div class="al-kicker">Sécurité du compte</div>
       <h2 id="page-title">Nouveau mot de passe.</h2>
       <?php if (empty($valid)): ?>
-        <p class="auth-intro">Ce lien est invalide, a expiré ou a déjà été utilisé. Demandez un nouveau lien pour continuer.</p>
-        <a class="btn al-btn-primary auth-submit" href="/forgot-password">Demander un nouveau lien</a>
+        <p class="auth-intro">Cet accès est invalide, a expiré, a déjà été utilisé ou votre compte n’est plus actif. Soumettez une nouvelle demande à l’administrateur si nécessaire.</p>
+        <a class="btn al-btn-primary auth-submit" href="/forgot-password">Soumettre une nouvelle demande</a>
       <?php else: ?>
         <p class="auth-intro">Choisissez un mot de passe d’au moins 8 caractères.</p>
         <form method="post" action="/reset-password" novalidate>

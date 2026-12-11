@@ -36,7 +36,7 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
     <section class="auth-card" aria-labelledby="page-title">
       <div class="al-kicker">Rejoignez-nous</div>
       <h2 id="page-title">Créer votre compte.</h2>
-      <p class="auth-intro">Quelques informations suffisent pour commencer avec AL TRANS.</p>
+      <p class="auth-intro">Créez votre compte. Il sera accessible après validation par un administrateur.</p>
       <?php if (!empty($success)): ?>
         <div class="alert alert-success" role="status">Inscription réussie. Votre compte est prêt.</div>
       <?php endif; ?>
@@ -82,6 +82,28 @@ function cls_invalid($errors, $field){ return ($errors[$field] ?? '') !== '' ? '
             </div>
             <div class="invalid-feedback" id="confirmPasswordError"><?= e($errors['confirm_password'] ?? '') ?></div>
             <div class="password-hint" aria-live="polite"></div>
+          </div>
+          <div class="field-wide mt-2">
+            <h3 class="h6">Questions de sécurité (facultatives)</h3>
+            <p class="form-text">Elles peuvent compléter la vérification d’identité par un administrateur, mais ne permettent jamais seules de réinitialiser votre mot de passe.</p>
+            <?php for ($slot = 1; $slot <= 3; $slot++): ?>
+              <div class="row g-2 mb-2">
+                <div class="col-md-6">
+                  <label class="form-label" for="security-question-<?= $slot ?>">Question <?= $slot ?></label>
+                  <select class="form-control" id="security-question-<?= $slot ?>" name="security_question_<?= $slot ?>">
+                    <option value="">Aucune</option>
+                    <?php foreach (($securityQuestions ?? []) as $key => $question): ?>
+                      <option value="<?= e($key) ?>" <?= ($_POST['security_question_' . $slot] ?? '') === $key ? 'selected' : '' ?>><?= e($question) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="security-answer-<?= $slot ?>">Réponse <?= $slot ?></label>
+                  <input class="form-control" id="security-answer-<?= $slot ?>" name="security_answer_<?= $slot ?>" type="password" maxlength="72" autocomplete="off">
+                </div>
+              </div>
+            <?php endfor; ?>
+            <div class="text-danger small" role="alert"><?= e($errors['security'] ?? '') ?></div>
           </div>
         </div>
         <button class="btn al-btn-primary auth-submit" type="submit">Créer mon compte <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

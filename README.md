@@ -12,7 +12,8 @@ Projet réalisé en binôme dans le cadre de la formation ITUniversity — déce
 - Consultation des places disponibles par voyage.
 - Inscription avec rôle `utilisateur` imposé côté serveur.
 - Connexion et déconnexion.
-- Réinitialisation du mot de passe par lien temporaire.
+- Inscription soumise à l’approbation administrative.
+- Demandes de changement d’adresse et de réinitialisation traitées par un administrateur.
 
 ### Utilisateur
 - Profil et paramètres personnels.
@@ -74,7 +75,17 @@ http://localhost:8900
 
 Au premier démarrage, les fichiers SQL présents dans `database/migrations/` sont appliqués automatiquement dans l’ordre numérique. La base créée se trouve par défaut dans `database/sqlite.db`.
 
-La migration `010_demo_data.sql` peut ajouter des données de démonstration, notamment des véhicules, chauffeurs et voyages. Une nouvelle migration SQL doit être ajoutée dans `database/migrations/` avec un nom numéroté, par exemple `012_nom_du_changement.sql`.
+La migration `010_demo_data.sql` peut ajouter des données de démonstration, notamment des véhicules, chauffeurs et voyages. Une nouvelle migration SQL doit être ajoutée dans `database/migrations/` avec un nom numéroté, par exemple `013_nom_du_changement.sql`.
+
+## Approbation des comptes et récupération
+
+Les nouvelles inscriptions sont en attente; seuls les comptes actifs peuvent se connecter. L’administrateur traite les inscriptions, suspensions, réactivations et demandes d’adresse depuis `/admin/comptes`.
+
+La récupération de mot de passe n’envoie aucun e-mail. Une demande est ajoutée à la file d’administration et une réponse générique est affichée. L’administrateur doit vérifier l’identité par un moyen indépendant (par exemple une vérification en personne ou un canal déjà convenu) avant d’autoriser le reset. Les questions secrètes, si configurées, ne sont qu’un signal complémentaire. Après approbation, un lien temporaire à usage unique s’affiche une fois dans l’espace admin; il doit être remis directement à la personne vérifiée et expire après 15 minutes. N’inscrivez jamais ce lien dans un journal partagé ou un ticket public.
+
+Les trois questions de sécurité sont facultatives, mais doivent être toutes renseignées ensemble. Leurs réponses sont normalisées puis hachées; elles ne sont jamais affichées. Les demandes de reset sont limitées à 3 par compte et 10 par adresse IP (hachée) par heure.
+
+`AL_TRANS_APP_URL` est facultative; elle permet à l’application de construire l’URL complète du lien temporaire. Sans valeur, l’hôte et le protocole de la requête sont utilisés. L’application n’a plus besoin de Gmail SMTP ni de PHPMailer.
 
 ## Créer le premier administrateur
 
@@ -193,22 +204,7 @@ SQLite applique les clés étrangères via `PRAGMA foreign_keys = ON`. Les migra
 - Validation côté serveur indépendante des validations AJAX.
 - Contrôles d’accès basés sur les rôles.
 
-Les principales constantes d’authentification sont configurables dans `app/config/config.php` : nombre de tentatives, durée de verrouillage, taille minimale du mot de passe, durée du lien de réinitialisation et nombre maximal de demandes par heure.
-
-## Mot de passe oublié en production
-
-Le formulaire nécessite une configuration PHP capable d’envoyer des courriels. Deux variables d’environnement peuvent être utilisées :
-
-```bash
-export AL_TRANS_MAIL_FROM="no-reply@votre-domaine.mg"
-export AL_TRANS_APP_URL="https://votre-domaine.mg"
-php -S localhost:8900 -t public public/index.php
-```
-
-- `AL_TRANS_MAIL_FROM` : adresse expéditrice ;
-- `AL_TRANS_APP_URL` : URL publique utilisée pour construire le lien de réinitialisation.
-
-Les liens sont valides pendant 30 minutes et au plus trois demandes sont autorisées par compte et par heure.
+Les principales constantes d’authentification sont configurables dans `app/config/config.php` : nombre de tentatives de connexion, durée de verrouillage et taille minimale du mot de passe. Les liens de récupération approuvés expirent après 15 minutes.
 
 ## Vérifications locales
 
@@ -227,6 +223,10 @@ Avant chaque livraison, vérifier au minimum :
 6. modification des statuts de réservation et consultation des paiements ;
 7. absence d’accès anonyme aux routes administratives.
 
-## Vérification de l'e-mail
+## Validation des comptes
 
-- Vérification de l'adresse e-mail à l'inscription et lors d'un changement d'adresse.
+- Les inscriptions publiques créent un compte `pending` qui ne peut pas se connecter.
+- L’administrateur peut approuver (`active`), refuser (`rejected`), suspendre (`suspended`) ou réactiver un compte suspendu.
+- Un changement d’adresse reste en attente jusqu’à acceptation; l’adresse principale ne change qu’après décision et vérification de disponibilité.
+- Les décisions sensibles sont consignées dans le journal d’audit.
+- La migration `014_admin_account_workflows.sql` est conçue pour la base SQLite existante; elle préserve les utilisateurs actuels et importe les demandes de changement d’adresse e-mail non expirées.
